@@ -1,0 +1,61 @@
+/* ============================================================
+ * 全局配置：世界尺寸、方块定义、图集、分块与玩家物理常量
+ * 纯数据，无副作用，可被任意模块引用
+ * ============================================================ */
+
+// 世界尺寸（x, 高度, z）
+export const SX = 56;
+export const SY = 26;
+export const SZ = 56;
+
+export const AIR = 0;
+
+// 图集编号：4x4 共 16 格，每格 16x16 像素
+export const TILE = {
+  GRASS_TOP: 0, DIRT: 1, GRASS_SIDE: 2, STONE: 3,
+  WOOD_SIDE: 4, WOOD_TOP: 5, LEAVES: 6, SAND: 7,
+  COBBLE: 8, PLANK: 9, BRICK: 10, WATER: 11
+};
+
+export const BLOCKS = {
+  1: { name: '草方块', top: TILE.GRASS_TOP, side: TILE.GRASS_SIDE, bottom: TILE.DIRT },
+  2: { name: '泥土', top: TILE.DIRT, side: TILE.DIRT, bottom: TILE.DIRT },
+  3: { name: '石头', top: TILE.STONE, side: TILE.STONE, bottom: TILE.STONE },
+  4: { name: '圆石', top: TILE.COBBLE, side: TILE.COBBLE, bottom: TILE.COBBLE },
+  5: { name: '原木', top: TILE.WOOD_TOP, side: TILE.WOOD_SIDE, bottom: TILE.WOOD_TOP },
+  6: { name: '木板', top: TILE.PLANK, side: TILE.PLANK, bottom: TILE.PLANK },
+  7: { name: '树叶', top: TILE.LEAVES, side: TILE.LEAVES, bottom: TILE.LEAVES },
+  8: { name: '沙子', top: TILE.SAND, side: TILE.SAND, bottom: TILE.SAND }
+};
+
+export const HOTBAR = [1, 2, 3, 4, 5, 6, 7, 8];
+
+// 图集像素规格
+export const ATLAS_SIZE = 64;
+export const TILE_PX = 16;
+
+// 分块横向尺寸（56 可整除）
+export const CX = 14;
+export const CZ = 14;
+
+// 玩家物理常量
+export const PLAYER = {
+  EYE_HEIGHT: 1.62,
+  HALF_WIDTH: 0.3,
+  HEAD_ROOM: 0.18,
+  GRAVITY: 26,
+  JUMP_SPEED: 8.4,
+  WALK_SPEED: 5.0,
+  FLY_SPEED: 10,
+  SPRINT_MULT: 1.55,
+  MAX_FALL_SPEED: -55,
+  STEP_LENGTH: 0.16
+};
+
+// 视角鼠标灵敏度
+export const LOOK_SPEED = 0.0023;
+// 射线选取最大距离（格）
+export const RAY_DIST = 7;
+
+// 天空与雾
+export const SKY = 0x9fd0ff;
