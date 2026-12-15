@@ -7,6 +7,7 @@ import THREE from './three.js';
 import { SX, SY, SZ, AIR, BLOCKS, CX, CZ, SKY, WATER, GLASS, OPAQUE, HALF, SHAPES, SKY_DAY, SKY_NIGHT } from './config.js';
 import { world, blockIndex, getBlock } from './world.js';
 import { atlasCanvas } from './atlas.js';
+import { state } from './state.js';
 
 export const scene = new THREE.Scene();
 const dayColor = new THREE.Color(SKY_DAY);
@@ -244,9 +245,19 @@ export function getRenderStats() {
   };
 }
 
-// 请求指针锁定（部分浏览器在非用户手势下会抛错，兜底处理）
+// 请求指针锁定；部分浏览器不支持或会异步拒绝，统一兜底，不抛未捕获异常
 export function lockPointer() {
-  try { renderer.domElement.requestPointerLock?.(); } catch (_) { /* 忽略 */ }
+  const el = renderer.domElement;
+  const req = el.requestPointerLock || el.webkitRequestPointerLock;
+  if (typeof req !== 'function') {
+    state.pointerLockSupported = false;
+    return;
+  }
+  try {
+    const ret = req.call(el);
+    // 新版浏览器返回 Promise；拒绝时吞掉，避免未捕获的 Promise 报错
+    if (ret && typeof ret.catch === 'function') ret.catch(() => {});
+  } catch (_) { /* 同步抛错忽略，保持未锁定兜底 */ }
 }
 
 // 窗口缩放时更新相机与渲染器尺寸

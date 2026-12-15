@@ -11,6 +11,8 @@ export const state = {
   pitch: -0.12,
   // 指针是否锁定
   locked: false,
+  // 浏览器是否支持指针锁定（不支持时做兜底，不抛错）
+  pointerLockSupported: true,
   // 射线当前命中的方块（{ x, y, z, normal } 或 null）
   target: null,
   // 当前选中的方块 ID

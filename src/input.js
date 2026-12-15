@@ -26,16 +26,37 @@ export function initInput() {
 
   document.addEventListener('contextmenu', e => e.preventDefault());
 
+  // 锁定状态同步到界面：隐藏遮罩、锁定时隐藏鼠标；解锁则清按键/挖掘状态
+  function applyLockUI() {
+    document.body.classList.toggle('locked', state.locked);
+    if (overlay) overlay.hidden = state.locked;
+  }
+
+  function syncLockWarn() {
+    const warn = document.getElementById('lockWarn');
+    if (warn) warn.hidden = state.pointerLockSupported;
+  }
+
   document.addEventListener('pointerlockchange', () => {
     state.locked = document.pointerLockElement === canvas;
-    if (overlay) overlay.hidden = state.locked;
     if (!state.locked) { resetKeys(); state.mining = false; }
+    applyLockUI();
+  });
+
+  // 锁定请求被浏览器拒绝（如权限/环境受限）：回到未锁定兜底，不留半锁定状态
+  document.addEventListener('pointerlockerror', () => {
+    state.locked = false;
+    resetKeys();
+    state.mining = false;
+    applyLockUI();
   });
 
   document.addEventListener('mousemove', e => {
     if (!state.locked) return;
-    state.yaw -= e.movementX * LOOK_SPEED;
-    state.pitch -= e.movementY * LOOK_SPEED;
+    const mx = e.movementX || 0;
+    const my = e.movementY || 0;
+    state.yaw -= mx * LOOK_SPEED;
+    state.pitch -= my * LOOK_SPEED;
     state.pitch = Math.max(-1.54, Math.min(1.54, state.pitch));
   });
 
@@ -72,6 +93,7 @@ export function initInput() {
   }, { passive: false });
 
   const play = document.getElementById('play');
-  if (play) play.addEventListener('click', lockPointer);
-  canvas.addEventListener('click', () => { if (!state.locked) lockPointer(); });
+  const requestLock = () => { lockPointer(); syncLockWarn(); };
+  if (play) play.addEventListener('click', requestLock);
+  canvas.addEventListener('click', () => { if (!state.locked) requestLock(); });
 }
