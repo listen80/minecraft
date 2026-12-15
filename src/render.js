@@ -4,13 +4,22 @@
  * ============================================================ */
 
 import THREE from './three.js';
-import { SX, SY, SZ, AIR, BLOCKS, CX, CZ, SKY, WATER, GLASS, OPAQUE } from './config.js';
+import { SX, SY, SZ, AIR, BLOCKS, CX, CZ, SKY, WATER, GLASS, OPAQUE, SKY_DAY, SKY_NIGHT } from './config.js';
 import { world, blockIndex, getBlock } from './world.js';
 import { atlasCanvas } from './atlas.js';
 
 export const scene = new THREE.Scene();
-scene.background = new THREE.Color(SKY);
+const dayColor = new THREE.Color(SKY_DAY);
+const nightColor = new THREE.Color(SKY_NIGHT);
+const skyColor = new THREE.Color(SKY);
+scene.background = skyColor;
 scene.fog = new THREE.Fog(SKY, 46, 104);
+
+// f: 0 = 夜晚，1 = 白天；按亮度插值天空与雾色
+export function setSky(f) {
+  skyColor.copy(nightColor).lerp(dayColor, f);
+  scene.fog.color.copy(skyColor);
+}
 
 export const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 260);
 camera.rotation.order = 'YXZ';
@@ -22,7 +31,7 @@ export const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 
-const atlasTexture = new THREE.CanvasTexture(atlasCanvas);
+export const atlasTexture = new THREE.CanvasTexture(atlasCanvas);
 atlasTexture.magFilter = THREE.NearestFilter;
 atlasTexture.minFilter = THREE.NearestFilter;
 atlasTexture.generateMipmaps = false;

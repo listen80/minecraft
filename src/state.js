@@ -24,5 +24,14 @@ export const state = {
   // 玩家是否处于水中
   inWater: false,
   // 视角模式：first 第一人称 / third 第三人称
-  camMode: 'first'
+  camMode: 'first',
+  // 静音
+  muted: false,
+  // 长按挖掘：是否按住左键、当前目标与累计进度
+  mining: false,
+  mineKey: '',
+  mineProgress: 0,
+  targetType: 0,
+  // 世界时间（昼夜循环，0..1）
+  time: 0.25
 };

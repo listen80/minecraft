@@ -2,17 +2,22 @@
  * 界面：快捷栏、坐标/FPS/种子提示、方块名称浮层、种子交互
  * ============================================================ */
 
-import { BLOCKS, HOTBAR, TILE_PX } from './config.js';
+import { BLOCKS, HOTBAR, TILE_PX, MINE_TIME } from './config.js';
 import { atlasCanvas } from './atlas.js';
 import { state } from './state.js';
 import { player } from './player.js';
 import { parseSeed, randomSeed } from './util.js';
+import { playSelect } from './audio.js';
+import { hasSave } from './storage.js';
 
 const hotbarEl = document.getElementById('hotbar');
 const nameEl = document.getElementById('selectedName');
 const coordsEl = document.getElementById('coords');
 const fpsEl = document.getElementById('fps');
 const seedEl = document.getElementById('seed');
+const crossEl = document.getElementById('crosshair');
+const minebarEl = document.getElementById('minebar');
+const mineFill = minebarEl ? minebarEl.querySelector('i') : null;
 
 let nameTimer = 0;
 let lastCoordsText = '';
@@ -47,10 +52,27 @@ export function selectBlock(i) {
   if (!type) return;
   state.selected = type;
   [...hotbarEl.children].forEach((s, idx) => s.setAttribute('aria-selected', String(idx === i)));
+  playSelect();
   flashName(BLOCKS[type].name);
 }
 
+// 准星命中态 + 挖掘进度条
+export function updateCrosshair() {
+  if (!crossEl) return;
+  const hit = !!state.target;
+  crossEl.classList.toggle('hit', hit);
+  const mining = state.mining && hit;
+  if (minebarEl) minebarEl.hidden = !mining;
+  if (mining && mineFill) {
+    const type = state.targetType || state.selected;
+    const need = MINE_TIME[type] ?? 0.5;
+    const p = Math.min(1, state.mineProgress / need);
+    mineFill.style.width = (p * 100).toFixed(0) + '%';
+  }
+}
+
 export function flashName(text) {
+  if (!nameEl) return;
   nameEl.textContent = text;
   nameEl.style.opacity = '1';
   clearTimeout(nameTimer);
@@ -59,6 +81,7 @@ export function flashName(text) {
 
 // 坐标文本仅在变化时写入 DOM
 export function renderCoords() {
+  if (!coordsEl) return;
   const p = player.pos;
   let text = `x ${p.x.toFixed(1)} · y ${p.y.toFixed(1)} · z ${p.z.toFixed(1)}`;
   if (player.fly) text += ' · 飞行';
@@ -70,7 +93,7 @@ export function renderCoords() {
 }
 
 export function setFps(text) {
-  fpsEl.textContent = text;
+  if (fpsEl) fpsEl.textContent = text;
 }
 
 /* 种子交互 */
@@ -85,11 +108,20 @@ export function syncSeedLabel() {
   const input = document.getElementById('seedInput');
   if (input && document.activeElement !== input) input.value = state.seed;
 }
+// initSeedUI 内部会调用 syncSeedLabel，探针无 seedEl 时已兜底
 
 function applySeed(value) {
   state.seed = parseSeed(value);
   syncSeedLabel();
   if (regenerateHandler) regenerateHandler(state.seed);
+}
+
+// 存档入口：有存档时开始按钮显示「继续世界」；新建世界回调由入口注入
+export function initSaveUI(onNewGame) {
+  const play = document.getElementById('play');
+  const newBtn = document.getElementById('newGame');
+  if (play && hasSave()) play.textContent = '继续世界';
+  if (newBtn) newBtn.addEventListener('click', onNewGame);
 }
 
 export function initSeedUI() {

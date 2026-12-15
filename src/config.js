@@ -14,12 +14,16 @@ export const AIR = 0;
 export const WATER = 9;
 export const BRICK = 10;
 export const GLASS = 11;
+export const COAL = 12;
+export const IRON = 13;
+export const SNOW = 14;
 
 // 图集编号：4x4 共 16 格，每格 16x16 像素
 export const TILE = {
   GRASS_TOP: 0, DIRT: 1, GRASS_SIDE: 2, STONE: 3,
   WOOD_SIDE: 4, WOOD_TOP: 5, LEAVES: 6, SAND: 7,
-  COBBLE: 8, PLANK: 9, BRICK: 10, WATER: 11, GLASS: 12
+  COBBLE: 8, PLANK: 9, BRICK: 10, WATER: 11, GLASS: 12,
+  COAL_ORE: 13, IRON_ORE: 14, SNOW: 15
 };
 
 export const BLOCKS = {
@@ -33,15 +37,24 @@ export const BLOCKS = {
   8: { name: '沙子', top: TILE.SAND, side: TILE.SAND, bottom: TILE.SAND },
   [WATER]: { name: '水', top: TILE.WATER, side: TILE.WATER, bottom: TILE.WATER },
   [BRICK]: { name: '砖块', top: TILE.BRICK, side: TILE.BRICK, bottom: TILE.BRICK },
-  [GLASS]: { name: '玻璃', top: TILE.GLASS, side: TILE.GLASS, bottom: TILE.GLASS }
+  [GLASS]: { name: '玻璃', top: TILE.GLASS, side: TILE.GLASS, bottom: TILE.GLASS },
+  [COAL]: { name: '煤矿石', top: TILE.COAL_ORE, side: TILE.COAL_ORE, bottom: TILE.COAL_ORE },
+  [IRON]: { name: '铁矿石', top: TILE.IRON_ORE, side: TILE.IRON_ORE, bottom: TILE.IRON_ORE },
+  [SNOW]: { name: '雪块', top: TILE.SNOW, side: TILE.SNOW, bottom: TILE.SNOW }
 };
 
-export const HOTBAR = [1, 2, 3, 4, 5, 6, 7, 8, BRICK, GLASS];
+export const HOTBAR = [1, 2, 3, 4, 5, 6, 7, 8, BRICK, GLASS, COAL, IRON];
+
+// 挖掘硬度（秒）：数值越大越难挖
+export const MINE_TIME = {
+  1: 0.5, 2: 0.5, 3: 1.2, 4: 1.0, 5: 0.9, 6: 0.7, 7: 0.3, 8: 0.6,
+  [BRICK]: 1.1, [GLASS]: 0.3, [COAL]: 1.1, [IRON]: 1.4
+};
 
 // 实心（不透明）方块集合，用于面剔除与碰撞判断
-export const OPAQUE = new Set([1, 2, 3, 4, 5, 6, 7, 8, BRICK]);
+export const OPAQUE = new Set([1, 2, 3, 4, 5, 6, 7, 8, BRICK, COAL, IRON, SNOW]);
 // 不可穿过的实心方块（玻璃也算实心，水可穿过）
-export const SOLID = new Set([1, 2, 3, 4, 5, 6, 7, 8, BRICK, GLASS]);
+export const SOLID = new Set([1, 2, 3, 4, 5, 6, 7, 8, BRICK, GLASS, COAL, IRON, SNOW]);
 
 // 海平面（低洼处积水到该高度）
 export const SEA_LEVEL = 8;
@@ -87,8 +100,19 @@ export const AVATAR_COLORS = {
   head: '#c98d5e',
   body: '#1f8f8f',
   arm: '#c98d5e',
-  leg: '#3a4a8c'
+  leg: '#3a4a8c',
+  hair: '#4a3320',
+  shoe: '#2b2b2b'
 };
+
+// 挖放粒子参数
+export const PARTICLE = { MAX: 120, LIFE: 0.7, GRAVITY: 10, SIZE: 0.09 };
+
+// 昼夜循环：一昼夜时长（秒）
+export const DAY_LENGTH = 120;
+// 白天 / 夜晚天空与雾色
+export const SKY_DAY = 0x9fd0ff;
+export const SKY_NIGHT = 0x10182e;
 
 // 视角鼠标灵敏度
 export const LOOK_SPEED = 0.0023;

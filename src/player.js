@@ -4,10 +4,12 @@
  * ============================================================ */
 
 import THREE from './three.js';
-import { SX, SY, SZ, AIR, WATER, SOLID, PLAYER, RAY_DIST, SEA_LEVEL, THIRD } from './config.js';
+import { SX, SY, SZ, AIR, WATER, SOLID, PLAYER, RAY_DIST, SEA_LEVEL, THIRD, MINE_TIME } from './config.js';
 import { getBlock, setBlock, surface, columnIndex } from './world.js';
 import { state } from './state.js';
 import { camera, highlight } from './render.js';
+import { spawnParticles, blockColor } from './particles.js';
+import { playBreak, playPlace, playMine } from './audio.js';
 
 export const player = {
   pos: new THREE.Vector3(SX / 2 + 0.5, 20, SZ / 2 + 0.5),
@@ -173,6 +175,11 @@ export function updatePlayer(dt) {
     player.onGround = true;
   }
 
+  // 世界边界钳制，防止走到网格外
+  player.pos.x = Math.max(0.3, Math.min(SX - 0.3, player.pos.x));
+  player.pos.z = Math.max(0.3, Math.min(SZ - 0.3, player.pos.z));
+  player.pos.y = Math.min(SY + 2, player.pos.y);
+
   // 掉出世界兜底
   if (player.pos.y < -8) {
     resetPlayer();
@@ -203,22 +210,56 @@ export function updateTarget() {
   _lookDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
   state.target = raycastVoxel(camera.position, _lookDir, RAY_DIST);
   if (state.target) {
+    state.targetType = getBlock(state.target.x, state.target.y, state.target.z);
     highlight.visible = true;
     highlight.position.set(state.target.x + 0.5, state.target.y + 0.5, state.target.z + 0.5);
   } else {
+    state.targetType = AIR;
     highlight.visible = false;
   }
 }
 
 /* 方块操作 */
 
-export function breakBlock() {
+// 移除当前目标方块，撒粒子并播音效
+function removeTargetBlock() {
   if (!state.target) return;
-  if (state.target.y <= 0) return;                     // 保护最底层
-  if (setBlock(state.target.x, state.target.y, state.target.z, AIR)) {
+  const { x, y, z } = state.target;
+  if (y <= 0) return;                                   // 保护最底层
+  const type = getBlock(x, y, z);
+  if (setBlock(x, y, z, AIR)) {
+    spawnParticles(x, y, z, blockColor(type), 10);
+    playBreak();
     state.dirty = true;
-    state.editX = state.target.x;
-    state.editZ = state.target.z;
+    state.editX = x;
+    state.editZ = z;
+  }
+}
+
+// 长按挖掘：累计进度，达到硬度后破坏
+let mineTick = 0;
+export function updateMining(dt) {
+  if (!state.mining || !state.target) {
+    state.mineProgress = 0;
+    state.mineKey = '';
+    return;
+  }
+  const t = state.target;
+  const key = `${t.x},${t.y},${t.z}`;
+  if (key !== state.mineKey) {
+    state.mineKey = key;
+    state.mineProgress = 0;
+  }
+  const type = getBlock(t.x, t.y, t.z);
+  if (type === AIR || type === WATER) return;
+  const need = MINE_TIME[type] ?? 0.5;
+  state.mineProgress += dt;
+  mineTick += dt;
+  if (mineTick > 0.15) { playMine(); mineTick = 0; }
+  if (state.mineProgress >= need) {
+    removeTargetBlock();
+    state.mineProgress = 0;
+    state.mineKey = '';
   }
 }
 
@@ -239,6 +280,8 @@ export function placeBlock() {
   if (overlapX && overlapY && overlapZ) return;
 
   if (setBlock(nx, ny, nz, state.selected)) {
+    spawnParticles(nx, ny, nz, blockColor(state.selected), 6);
+    playPlace();
     state.dirty = true;
     state.editX = nx;
     state.editZ = nz;

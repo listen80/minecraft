@@ -28,8 +28,13 @@ function buildAvatar() {
   legMeshL.position.y = -0.36;
   const legMeshR = makeBox(0.26, 0.72, 0.26, AVATAR_COLORS.leg);
   legMeshR.position.y = -0.36;
-  parts.legL.add(legMeshL);
-  parts.legR.add(legMeshR);
+  // 鞋：腿底部一块深色
+  const shoeL = makeBox(0.27, 0.14, 0.28, AVATAR_COLORS.shoe);
+  shoeL.position.y = -0.72;
+  const shoeR = makeBox(0.27, 0.14, 0.28, AVATAR_COLORS.shoe);
+  shoeR.position.y = -0.72;
+  parts.legL.add(legMeshL, shoeL);
+  parts.legR.add(legMeshR, shoeR);
 
   // 躯干
   const body = makeBox(0.5, 0.7, 0.26, AVATAR_COLORS.body);
@@ -52,6 +57,21 @@ function buildAvatar() {
   const head = makeBox(0.44, 0.44, 0.44, AVATAR_COLORS.head);
   head.position.y = 1.64;
   avatar.add(head);
+
+  // 头发：头顶一层 + 后脑一块
+  const hairTop = makeBox(0.46, 0.14, 0.46, AVATAR_COLORS.hair);
+  hairTop.position.y = 1.86;
+  const hairBack = makeBox(0.46, 0.3, 0.1, AVATAR_COLORS.hair);
+  hairBack.position.set(0, 1.72, 0.2);
+  avatar.add(hairTop, hairBack);
+
+  // 眼睛：正面（局部 -Z）两枚深色小方块
+  const eyeMat = '#1a1a1a';
+  const eyeL = makeBox(0.07, 0.08, 0.02, eyeMat);
+  eyeL.position.set(-0.11, 1.66, -0.225);
+  const eyeR = makeBox(0.07, 0.08, 0.02, eyeMat);
+  eyeR.position.set(0.11, 1.66, -0.225);
+  avatar.add(eyeL, eyeR);
 
   avatar.add(parts.legL, parts.legR, parts.armL, parts.armR);
   avatar.visible = false;

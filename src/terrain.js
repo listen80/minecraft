@@ -2,7 +2,7 @@
  * 地形生成：种子驱动的平滑值噪声分形 + 边缘岛屿过渡 + 低洼积水 + 随机种树
  * ============================================================ */
 
-import { SX, SY, SZ, AIR, WATER, SEA_LEVEL } from './config.js';
+import { SX, SY, SZ, AIR, WATER, SEA_LEVEL, COAL, IRON, SNOW } from './config.js';
 import { world, surface, setBlock, getBlock, columnIndex } from './world.js';
 import { seeded } from './util.js';
 import { state } from './state.js';
@@ -36,6 +36,8 @@ export function generateWorld() {
   for (let x = 0; x < SX; x++) {
     for (let z = 0; z < SZ; z++) {
       const n = heightAt(x, z);
+      // 群系噪声：高偏沙漠、低偏雪地、中间草地
+      const biome = smoothNoise(x, z, 1 / 16, 5);
       // 越靠边缘越低，形成自然的岛屿边界
       const edgeX = Math.min(x, SX - 1 - x) / (SX * 0.5);
       const edgeZ = Math.min(z, SZ - 1 - z) / (SZ * 0.5);
@@ -47,7 +49,17 @@ export function generateWorld() {
         let type;
         if (y < h - 3) type = 3;                       // 石头
         else if (y < h) type = 2;                       // 泥土
-        else type = h <= SEA_LEVEL + 1 ? 8 : 1;         // 近水沙滩，其余草地
+        else if (h <= SEA_LEVEL + 1) type = 8;          // 近水沙滩
+        else if (biome > 0.62) type = 8;                // 沙漠
+        else if (biome < 0.38) type = SNOW;              // 雪地
+        else type = 1;                                   // 草地
+
+        // 矿石分层：铁矿深埋底层，煤矿在石头中层
+        if (type === 3) {
+          const r = seeded(x, y, z, state.seed + 31);
+          if (y < 5 && r > 0.86) type = IRON;
+          else if (y > 3 && r > 0.9) type = COAL;
+        }
         setBlock(x, y, z, type);
       }
 
@@ -77,6 +89,26 @@ export function generateWorld() {
               if (getBlock(bx, by, bz) === AIR) setBlock(bx, by, bz, 7);
             }
           }
+        }
+      }
+    }
+  }
+
+  // 洞穴：随机掏空若干球形空腔（保留水体与最底层）
+  const caveCount = 7;
+  for (let c = 0; c < caveCount; c++) {
+    const cx = 5 + seeded(c, 1, state.seed) * (SX - 10);
+    const cz = 5 + seeded(c, 2, state.seed) * (SZ - 10);
+    const cy = 3 + seeded(c, 3, state.seed) * 6;
+    const r = 2 + seeded(c, 4, state.seed) * 2.5;
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dy = -r; dy <= r; dy++) {
+          if (Math.hypot(dx, dz, dy) > r) continue;
+          const bx = Math.floor(cx + dx), by = Math.floor(cy + dy), bz = Math.floor(cz + dz);
+          if (by <= 2 || by >= SY - 1) continue;
+          if (getBlock(bx, by, bz) === WATER) continue;
+          setBlock(bx, by, bz, AIR);
         }
       }
     }

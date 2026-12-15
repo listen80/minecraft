@@ -23,6 +23,14 @@
   }
   #crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; margin-left: -1px; }
   #crosshair::after { top: 50%; left: 0; height: 2px; width: 100%; margin-top: -1px; }
+  #crosshair.hit::before, #crosshair.hit::after { background: #4ade80; }
+  #minebar {
+    position: fixed; left: 50%; top: calc(50% + 16px); width: 30px; height: 3px;
+    transform: translateX(-50%); background: rgba(0, 0, 0, .5);
+    border-radius: 2px; overflow: hidden; z-index: 5; pointer-events: none;
+  }
+  #minebar[hidden] { display: none; }
+  #minebar i { display: block; height: 100%; width: 0%; background: #4ade80; }
 
   /* HUD */
   #hud {
@@ -113,6 +121,7 @@
 <body>
 <canvas id="scene"></canvas>
 <div id="crosshair"></div>
+<div id="minebar" hidden><i></i></div>
 <div id="hud"><span id="coords">x 0 · y 0 · z 0</span><span id="seed">种子 -</span><span id="fps">-- FPS</span></div>
 <div id="hotbar"></div>
 <div id="selectedName"></div>
@@ -127,12 +136,13 @@
       <dt>鼠标</dt><dd>转动视角（点击画面锁定鼠标）</dd>
       <dt>空格</dt><dd>跳跃 / 飞行时上升</dd>
       <dt>Shift</dt><dd>奔跑 / 飞行时下降</dd>
-      <dt>左键</dt><dd>挖掉方块</dd>
+      <dt>左键（长按）</dt><dd>挖掘方块（按硬度进度）</dd>
       <dt>右键</dt><dd>放置方块</dd>
-      <dt>1 – 0</dt><dd>切换方块（滚轮也可以）</dd>
+      <dt>1 – 0 / - / =</dt><dd>切换 12 格方块（滚轮也可以）</dd>
       <dt>F</dt><dd>切换飞行模式</dd>
       <dt>V</dt><dd>切换第一 / 第三人称</dd>
-      <dt>空格</dt><dd>水中划水上升</dd>
+      <dt>M</dt><dd>静音开关</dd>
+      <dt>空格</dt><dd>跳跃 / 水中划水上升</dd>
       <dt>Esc</dt><dd>释放鼠标</dd>
     </dl>
     <div class="seed-row">
@@ -141,7 +151,8 @@
       <button id="seedRoll" type="button">🎲</button>
     </div>
     <button id="play" type="button">点击开始探索</button>
-    <p class="tip">建议使用电脑键盘与鼠标游玩</p>
+    <button id="newGame" type="button" style="margin-top:10px;background:rgba(148,163,184,.16);color:#cbd5e1;border:1px solid rgba(148,163,184,.3);padding:11px;border:0;border-radius:11px;cursor:pointer;font:700 13px/1 inherit;">新建世界（清除存档）</button>
+    <p class="tip">建议使用电脑键盘与鼠标游玩 · 进度自动保存在本地</p>
   </div>
 </div>
 

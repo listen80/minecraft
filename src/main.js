@@ -4,17 +4,23 @@
 
 import THREE from './three.js';
 import { generateWorld } from './terrain.js';
-import { buildAllChunks, rebuildAround, renderer, scene, camera, handleResize } from './render.js';
-import { updatePlayer, updateTarget, resetPlayer } from './player.js';
+import { buildAllChunks, rebuildAround, renderer, scene, camera, handleResize, setSky } from './render.js';
+import { initClouds, updateClouds } from './clouds.js';
+import { DAY_LENGTH, HOTBAR } from './config.js';
+import { updatePlayer, updateTarget, resetPlayer, updateMining, resetKeys } from './player.js';
 import { initAvatar, updateAvatar } from './avatar.js';
-import { selectBlock, renderCoords, setFps, initSeedUI, bindRegenerate } from './ui.js';
+import { updateParticles } from './particles.js';
+import { updateHeld } from './held.js';
+import { selectBlock, renderCoords, setFps, initSeedUI, bindRegenerate, updateCrosshair, initSaveUI } from './ui.js';
 import { initInput } from './input.js';
 import { state } from './state.js';
 import { randomSeed, parseSeed } from './util.js';
+import { saveWorld, loadWorld, clearSave } from './storage.js';
 
 // 按当前种子重新生成世界并重建网格、重置玩家
 function regenerateWorld(seed) {
   if (seed !== undefined) state.seed = parseSeed(seed);
+  clearSave();
   generateWorld();
   buildAllChunks();
   resetPlayer();
@@ -23,14 +29,35 @@ function regenerateWorld(seed) {
   state.inWater = false;
 }
 
-state.seed = randomSeed();
-generateWorld();
+// 启动：有存档则续档，否则生成新世界
+const resumed = loadWorld();
+if (!resumed) {
+  state.seed = randomSeed();
+  generateWorld();
+}
 buildAllChunks();
 initAvatar();
+initClouds();
 initInput();
 initSeedUI();
 bindRegenerate(regenerateWorld);
-selectBlock(0);
+if (resumed) {
+  // 让快捷栏选中态与存档中的方块对齐
+  const idx = HOTBAR.indexOf(state.selected);
+  selectBlock(idx >= 0 ? idx : 0);
+} else {
+  selectBlock(0);
+}
+
+// 新建世界：清档后按随机种子重开
+function newGame() {
+  clearSave();
+  regenerateWorld(randomSeed());
+}
+initSaveUI(newGame);
+
+// 自动保存与离开前兜底保存
+let saveAcc = 0;
 
 const clock = new THREE.Clock();
 let fpsAcc = 0, fpsFrames = 0;
@@ -41,7 +68,17 @@ function animate() {
 
   updatePlayer(dt);
   updateAvatar(dt);
+  updateMining(dt);
   updateTarget();
+  updateParticles(dt);
+  updateClouds(dt);
+  updateHeld();
+  updateCrosshair();
+
+  // 昼夜循环：推进世界时间并插值天空亮度
+  state.time = (state.time + dt / DAY_LENGTH) % 1;
+  const dayFactor = 0.5 + 0.5 * Math.cos((state.time - 0.25) * Math.PI * 2);
+  setSky(dayFactor);
 
   if (state.dirty) {
     rebuildAround(state.editX, state.editZ);
@@ -49,6 +86,9 @@ function animate() {
   }
 
   renderer.render(scene, camera);
+
+  saveAcc += dt;
+  if (saveAcc >= 5) { saveWorld(); saveAcc = 0; }
 
   fpsAcc += dt;
   fpsFrames++;
@@ -61,4 +101,7 @@ function animate() {
 }
 
 addEventListener('resize', handleResize);
+addEventListener('beforeunload', saveWorld);
+// 失焦时清空按键，避免按键卡住
+addEventListener('blur', () => resetKeys());
 animate();

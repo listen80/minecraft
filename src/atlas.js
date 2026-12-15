@@ -130,4 +130,30 @@ drawTile(TILE.GLASS, (ox, oy) => {
   for (let i = 2; i < 7; i++) actx.fillRect(ox + i, oy + TILE_PX - 1 - i, 1, 1);
 });
 
+// 矿石：石质底 + 散落矿物斑
+function oreTile(index, oreColor, darkColor, seed) {
+  drawTile(index, (ox, oy) => {
+    const stone = ['#8a8a8a', '#7d7d7d', '#949494', '#727272'];
+    for (let y = 0; y < TILE_PX; y++) {
+      for (let x = 0; x < TILE_PX; x++) {
+        actx.fillStyle = stone[Math.floor(seeded(x, y, seed) * stone.length)];
+        actx.fillRect(ox + x, oy + y, 1, 1);
+      }
+    }
+    for (let i = 0; i < 7; i++) {
+      const bx = Math.floor(seeded(i, 1, seed) * (TILE_PX - 3));
+      const by = Math.floor(seeded(i, 2, seed) * (TILE_PX - 3));
+      for (let dy = 0; dy < 3; dy++) {
+        for (let dx = 0; dx < 3; dx++) {
+          actx.fillStyle = seeded(bx + dx, by + dy, seed + 5) > 0.4 ? oreColor : darkColor;
+          actx.fillRect(ox + bx + dx, oy + by + dy, 1, 1);
+        }
+      }
+    }
+  });
+}
+oreTile(TILE.COAL_ORE, '#3a3a3a', '#222222', 43);
+oreTile(TILE.IRON_ORE, '#c9a08a', '#a88268', 47);
+noiseTile(TILE.SNOW, ['#f4f8fb', '#e8f0f6', '#ffffff', '#dde9f0'], 53);
+
 export { atlasCanvas };
