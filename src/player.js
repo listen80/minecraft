@@ -4,7 +4,7 @@
  * ============================================================ */
 
 import THREE from './three.js';
-import { SX, SY, SZ, AIR, WATER, SOLID, PLAYER, RAY_DIST, SEA_LEVEL, THIRD, MINE_TIME } from './config.js';
+import { SX, SY, SZ, AIR, WATER, SOLID, HALF, SHAPES, PLAYER, RAY_DIST, SEA_LEVEL, THIRD, MINE_TIME } from './config.js';
 import { getBlock, setBlock, surface, columnIndex } from './world.js';
 import { state } from './state.js';
 import { camera, highlight } from './render.js';
@@ -35,19 +35,76 @@ export function resetPlayer() {
   resetPlayer();
 })();
 
+// 取某格实心方块的世界坐标碰撞盒；非实心返回 null
+function blockBoxes(type, x, y, z) {
+  if (HALF.has(type)) return SHAPES[type].map(b => [x + b[0], y + b[1], z + b[2], x + b[3], y + b[4], z + b[5]]);
+  if (SOLID.has(type)) return [[x, y, z, x + 1, y + 1, z + 1]];
+  return null;
+}
+
+// 玩家 AABB 与盒子是否相交
+function aabbHit(px0, px1, py0, py1, pz0, pz1, b) {
+  return px1 > b[0] && px0 < b[3] && py1 > b[1] && py0 < b[4] && pz1 > b[2] && pz0 < b[5];
+}
+
 function blockedAt(px, py, pz) {
-  const minX = Math.floor(px - PLAYER.HALF_WIDTH), maxX = Math.floor(px + PLAYER.HALF_WIDTH);
-  // 脚底所在那一行视为地面（站立的方块），不计入侧面/头部碰撞
-  const minY = Math.floor(py - PLAYER.EYE_HEIGHT) + 1;
-  const maxY = Math.floor(py + PLAYER.HEAD_ROOM);
-  const minZ = Math.floor(pz - PLAYER.HALF_WIDTH), maxZ = Math.floor(pz + PLAYER.HALF_WIDTH);
+  const px0 = px - PLAYER.HALF_WIDTH, px1 = px + PLAYER.HALF_WIDTH;
+  const py0 = py - PLAYER.EYE_HEIGHT, py1 = py + PLAYER.HEAD_ROOM;
+  const pz0 = pz - PLAYER.HALF_WIDTH, pz1 = pz + PLAYER.HALF_WIDTH;
+  const minX = Math.floor(px0), maxX = Math.floor(px1);
+  const minY = Math.floor(py0), maxY = Math.floor(py1);
+  const minZ = Math.floor(pz0), maxZ = Math.floor(pz1);
   for (let x = minX; x <= maxX; x++) {
     for (let y = minY; y <= maxY; y++) {
       for (let z = minZ; z <= maxZ; z++) {
-        if (SOLID.has(getBlock(x, y, z))) return true;
+        const boxes = blockBoxes(getBlock(x, y, z), x, y, z);
+        if (!boxes) continue;
+        for (const b of boxes) {
+          // 顶面不高于脚底的盒子视作地面支撑，不计侧面/头部碰撞（保留旧脚底行剔除语义）
+          if (b[4] <= py0 + 0.02) continue;
+          if (aabbHit(px0, px1, py0, py1, pz0, pz1, b)) return true;
+        }
       }
     }
   }
+  return false;
+}
+
+// 脚底支撑：水平足迹覆盖、顶面不高于脚底的最高盒子顶面
+function supportTop() {
+  const p = player.pos;
+  const feet = p.y - PLAYER.EYE_HEIGHT;
+  const px0 = p.x - PLAYER.HALF_WIDTH, px1 = p.x + PLAYER.HALF_WIDTH;
+  const pz0 = p.z - PLAYER.HALF_WIDTH, pz1 = p.z + PLAYER.HALF_WIDTH;
+  const minX = Math.floor(px0), maxX = Math.floor(px1);
+  const minZ = Math.floor(pz0), maxZ = Math.floor(pz1);
+  const y0 = Math.floor(feet) - 1, y1 = Math.floor(feet);
+  let top = -Infinity;
+  for (let x = minX; x <= maxX; x++) {
+    for (let z = minZ; z <= maxZ; z++) {
+      for (let y = y0; y <= y1; y++) {
+        const boxes = blockBoxes(getBlock(x, y, z), x, y, z);
+        if (!boxes) continue;
+        for (const b of boxes) {
+          if (px1 > b[0] && px0 < b[3] && pz1 > b[2] && pz0 < b[5] && b[4] <= feet + 0.01 && b[4] > top) top = b[4];
+        }
+      }
+    }
+  }
+  return top;
+}
+
+// 被低矮台阶（≤0.5 格）挡住时尝试抬腿上去；1 格高墙抬不上去
+function tryStepUp() {
+  const p = player.pos;
+  const savedY = p.y;
+  p.y += 0.5;
+  if (!blockedAt(p.x, p.y, p.z)) {
+    const top = supportTop();
+    if (top > -Infinity) p.y = top + PLAYER.EYE_HEIGHT;
+    return true;
+  }
+  p.y = savedY;
   return false;
 }
 
@@ -66,6 +123,8 @@ function moveAxis(axis, amount) {
   const before = p[axis];
   p[axis] = before + amount;
   if (blockedAt(p.x, p.y, p.z)) {
+    // 水平方向被低矮台阶挡住时，尝试抬腿上去；竖直方向直接退回
+    if (axis !== 'y' && tryStepUp()) return true;
     p[axis] = before;
     return false;
   }
@@ -169,11 +228,10 @@ export function updatePlayer(dt) {
     }
   }
 
-  // 脚底正下方是否为实体：独立判定落地，不受侧面碰撞区间剔除脚底行的影响
-  const feetY = player.pos.y - PLAYER.EYE_HEIGHT;
-  if (SOLID.has(getBlock(Math.floor(player.pos.x), Math.floor(feetY), Math.floor(player.pos.z)))) {
-    player.onGround = true;
-  }
+  // 脚底支撑判定：按形状盒顶面落地（含半高台阶/楼梯）
+  const feetNow = player.pos.y - PLAYER.EYE_HEIGHT;
+  const groundTop = supportTop();
+  if (groundTop > -Infinity && feetNow - groundTop <= 0.02) player.onGround = true;
 
   // 世界边界钳制，防止走到网格外
   player.pos.x = Math.max(0.3, Math.min(SX - 0.3, player.pos.x));
