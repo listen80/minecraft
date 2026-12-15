@@ -183,6 +183,22 @@ export const highlight = new THREE.LineSegments(
 highlight.visible = false;
 scene.add(highlight);
 
+// 性能采样：非空气方块数、分块网格数、渲染器绘制调用/三角形/存活几何体
+// 在 renderer.render 之后调用，renderer.info 才反映上一帧
+export function getRenderStats() {
+  let blocks = 0;
+  for (let i = 0; i < world.length; i++) if (world[i] !== AIR) blocks++;
+  let meshes = 0;
+  chunkMeshes.forEach((c) => { if (c.opaque) meshes++; if (c.transparent) meshes++; });
+  return {
+    blocks,
+    meshes,
+    calls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    geometries: renderer.info.memory.geometries
+  };
+}
+
 // 请求指针锁定（部分浏览器在非用户手势下会抛错，兜底处理）
 export function lockPointer() {
   try { renderer.domElement.requestPointerLock?.(); } catch (_) { /* 忽略 */ }

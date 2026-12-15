@@ -4,14 +4,14 @@
 
 import THREE from './three.js';
 import { generateWorld } from './terrain.js';
-import { buildAllChunks, rebuildAround, renderer, scene, camera, handleResize, setSky } from './render.js';
+import { buildAllChunks, rebuildAround, renderer, scene, camera, handleResize, setSky, getRenderStats } from './render.js';
 import { initClouds, updateClouds } from './clouds.js';
 import { DAY_LENGTH, HOTBAR } from './config.js';
 import { updatePlayer, updateTarget, resetPlayer, updateMining, resetKeys } from './player.js';
 import { initAvatar, updateAvatar } from './avatar.js';
 import { updateParticles } from './particles.js';
 import { updateHeld } from './held.js';
-import { selectBlock, renderCoords, setFps, initSeedUI, bindRegenerate, updateCrosshair, initSaveUI } from './ui.js';
+import { selectBlock, renderCoords, setFps, setStats, initSeedUI, bindRegenerate, updateCrosshair, initSaveUI } from './ui.js';
 import { initInput } from './input.js';
 import { state } from './state.js';
 import { randomSeed, parseSeed } from './util.js';
@@ -94,6 +94,10 @@ function animate() {
   fpsFrames++;
   if (fpsAcc >= 0.5) {
     setFps(Math.round(fpsFrames / fpsAcc) + ' FPS');
+    const st = getRenderStats();
+    let heap = '';
+    if (performance.memory) heap = ' · 堆 ' + (performance.memory.usedJSHeapSize / 1048576).toFixed(1) + ' MB';
+    setStats(`${st.blocks} 方块 · ${st.meshes} 网格 · ${st.calls} 调用 · ${(st.triangles / 1000).toFixed(1)}k 三角 · ${st.geometries} 几何${heap}`);
     fpsAcc = 0;
     fpsFrames = 0;
   }

@@ -14,6 +14,7 @@ const hotbarEl = document.getElementById('hotbar');
 const nameEl = document.getElementById('selectedName');
 const coordsEl = document.getElementById('coords');
 const fpsEl = document.getElementById('fps');
+const statsEl = document.getElementById('stats');
 const seedEl = document.getElementById('seed');
 const crossEl = document.getElementById('crosshair');
 const minebarEl = document.getElementById('minebar');
@@ -94,6 +95,11 @@ export function renderCoords() {
 
 export function setFps(text) {
   if (fpsEl) fpsEl.textContent = text;
+}
+
+// 性能统计行：方块数 / 网格数 / 绘制调用 / 三角形 / 存活几何体
+export function setStats(text) {
+  if (statsEl) statsEl.textContent = text;
 }
 
 /* 种子交互 */
