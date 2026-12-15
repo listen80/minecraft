@@ -22,5 +22,7 @@ export const state = {
   // 世界种子（同种子复现相同地形）
   seed: 1,
   // 玩家是否处于水中
-  inWater: false
+  inWater: false,
+  // 视角模式：first 第一人称 / third 第三人称
+  camMode: 'first'
 };

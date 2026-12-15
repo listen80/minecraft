@@ -4,7 +4,7 @@
  * ============================================================ */
 
 import THREE from './three.js';
-import { SX, SY, SZ, AIR, WATER, SOLID, PLAYER, RAY_DIST, SEA_LEVEL } from './config.js';
+import { SX, SY, SZ, AIR, WATER, SOLID, PLAYER, RAY_DIST, SEA_LEVEL, THIRD } from './config.js';
 import { getBlock, setBlock, surface, columnIndex } from './world.js';
 import { state } from './state.js';
 import { camera, highlight } from './render.js';
@@ -20,6 +20,8 @@ export const player = {
 export function resetPlayer() {
   const x = Math.floor(SX / 2), z = Math.floor(SZ / 2);
   const top = surface[columnIndex(x, z)];
+  // 清掉出生点身体列的树干/树叶，避免偶发生成的树把玩家嵌在里面
+  for (let y = top + 1; y <= top + 3; y++) setBlock(x, y, z, AIR);
   const y = Math.max(top, SEA_LEVEL) + 2.2;
   player.pos.set(x + 0.5, y, z + 0.5);
   player.vel.set(0, 0, 0);
@@ -33,7 +35,9 @@ export function resetPlayer() {
 
 function blockedAt(px, py, pz) {
   const minX = Math.floor(px - PLAYER.HALF_WIDTH), maxX = Math.floor(px + PLAYER.HALF_WIDTH);
-  const minY = Math.floor(py - PLAYER.EYE_HEIGHT), maxY = Math.floor(py + PLAYER.HEAD_ROOM);
+  // 脚底所在那一行视为地面（站立的方块），不计入侧面/头部碰撞
+  const minY = Math.floor(py - PLAYER.EYE_HEIGHT) + 1;
+  const maxY = Math.floor(py + PLAYER.HEAD_ROOM);
   const minZ = Math.floor(pz - PLAYER.HALF_WIDTH), maxZ = Math.floor(pz + PLAYER.HALF_WIDTH);
   for (let x = minX; x <= maxX; x++) {
     for (let y = minY; y <= maxY; y++) {
@@ -102,6 +106,9 @@ const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _wish = new THREE.Vector3();
 const _lookDir = new THREE.Vector3();
+const _back = new THREE.Vector3();
+const _camPos = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
 
 export function updatePlayer(dt) {
   state.inWater = checkWater();
@@ -120,6 +127,10 @@ export function updatePlayer(dt) {
   const sprint = !player.fly && !state.inWater && state.keys['ShiftLeft'] && mf > 0 ? PLAYER.SPRINT_MULT : 1;
   const baseSpeed = player.fly ? PLAYER.FLY_SPEED : (state.inWater ? PLAYER.SWIM_SPEED : PLAYER.WALK_SPEED);
   const speed = baseSpeed * sprint;
+
+  // 记录水平速度，供摆臂等动画按步频使用
+  player.vel.x = _wish.x * speed;
+  player.vel.z = _wish.z * speed;
 
   if (player.fly) {
     const vy = (state.keys['Space'] ? 1 : 0) - (state.keys['ShiftLeft'] ? 1 : 0);
@@ -156,13 +167,36 @@ export function updatePlayer(dt) {
     }
   }
 
+  // 脚底正下方是否为实体：独立判定落地，不受侧面碰撞区间剔除脚底行的影响
+  const feetY = player.pos.y - PLAYER.EYE_HEIGHT;
+  if (SOLID.has(getBlock(Math.floor(player.pos.x), Math.floor(feetY), Math.floor(player.pos.z)))) {
+    player.onGround = true;
+  }
+
   // 掉出世界兜底
   if (player.pos.y < -8) {
     resetPlayer();
   }
 
-  camera.position.copy(player.pos);
   camera.rotation.set(state.pitch, state.yaw, 0);
+  if (state.camMode === 'third') {
+    // 第三人称：相机绕到玩家身后，遇到实心方块则收近，避免穿进墙里
+    _back.set(-_forward.x, 0, -_forward.z);
+    let dist = THIRD.DIST;
+    const hit = raycastVoxel(player.pos, _back, THIRD.DIST);
+    if (hit) {
+      const hx = hit.x + 0.5 - player.pos.x;
+      const hy = hit.y + 0.5 - player.pos.y;
+      const hz = hit.z + 0.5 - player.pos.z;
+      dist = Math.max(THIRD.MIN_DIST, Math.hypot(hx, hy, hz) - 0.25);
+    }
+    _camPos.copy(player.pos)
+      .addScaledVector(_back, dist)
+      .addScaledVector(_up, THIRD.LIFT);
+    camera.position.copy(_camPos);
+  } else {
+    camera.position.copy(player.pos);
+  }
 }
 
 export function updateTarget() {

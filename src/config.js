@@ -73,6 +73,23 @@ export const PLAYER = {
   MAX_SINK_SPEED: -3.2
 };
 
+// 第三人称视角参数
+export const THIRD = {
+  DIST: 3.2,        // 相机到玩家的水平距离
+  LIFT: 0.6,        // 相机相对眼部抬高量
+  MIN_DIST: 0.4,    // 遮挡收近后的最近距离
+  SWING_FREQ: 9.5,  // 摆臂摆腿频率（弧度/秒）
+  SWING_AMP: 0.75   // 摆动幅度（弧度）
+};
+
+// 玩家模型配色
+export const AVATAR_COLORS = {
+  head: '#c98d5e',
+  body: '#1f8f8f',
+  arm: '#c98d5e',
+  leg: '#3a4a8c'
+};
+
 // 视角鼠标灵敏度
 export const LOOK_SPEED = 0.0023;
 // 射线选取最大距离（格）

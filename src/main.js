@@ -6,6 +6,7 @@ import THREE from './three.js';
 import { generateWorld } from './terrain.js';
 import { buildAllChunks, rebuildAround, renderer, scene, camera, handleResize } from './render.js';
 import { updatePlayer, updateTarget, resetPlayer } from './player.js';
+import { initAvatar, updateAvatar } from './avatar.js';
 import { selectBlock, renderCoords, setFps, initSeedUI, bindRegenerate } from './ui.js';
 import { initInput } from './input.js';
 import { state } from './state.js';
@@ -25,6 +26,7 @@ function regenerateWorld(seed) {
 state.seed = randomSeed();
 generateWorld();
 buildAllChunks();
+initAvatar();
 initInput();
 initSeedUI();
 bindRegenerate(regenerateWorld);
@@ -38,6 +40,7 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
 
   updatePlayer(dt);
+  updateAvatar(dt);
   updateTarget();
 
   if (state.dirty) {

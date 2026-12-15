@@ -43,6 +43,10 @@ export function initInput() {
       player.vel.y = 0;
       flashName(player.fly ? '飞行模式：开' : '飞行模式：关');
     }
+    if (e.code === 'KeyV') {
+      state.camMode = state.camMode === 'third' ? 'first' : 'third';
+      flashName(state.camMode === 'third' ? '第三人称视角' : '第一人称视角');
+    }
     if (/^Digit[1-9]$/.test(e.code)) selectBlock(Number(e.code.slice(5)) - 1);
     else if (e.code === 'Digit0') selectBlock(9);
   });
