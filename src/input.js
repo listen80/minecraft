@@ -43,7 +43,8 @@ export function initInput() {
       player.vel.y = 0;
       flashName(player.fly ? '飞行模式：开' : '飞行模式：关');
     }
-    if (/^Digit[1-8]$/.test(e.code)) selectBlock(Number(e.code.slice(5)) - 1);
+    if (/^Digit[1-9]$/.test(e.code)) selectBlock(Number(e.code.slice(5)) - 1);
+    else if (e.code === 'Digit0') selectBlock(9);
   });
 
   document.addEventListener('keyup', e => { state.keys[e.code] = false; });

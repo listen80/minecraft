@@ -117,4 +117,17 @@ drawTile(TILE.WATER, (ox, oy) => {
   }
 });
 
+// 玻璃：浅青底 + 亮边框 + 斜向高光
+drawTile(TILE.GLASS, (ox, oy) => {
+  for (let y = 0; y < TILE_PX; y++) {
+    for (let x = 0; x < TILE_PX; x++) {
+      const border = x === 0 || y === 0 || x === TILE_PX - 1 || y === TILE_PX - 1;
+      actx.fillStyle = border ? '#cfeef2' : 'rgba(198, 233, 239, 0.35)';
+      actx.fillRect(ox + x, oy + y, 1, 1);
+    }
+  }
+  actx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  for (let i = 2; i < 7; i++) actx.fillRect(ox + i, oy + TILE_PX - 1 - i, 1, 1);
+});
+
 export { atlasCanvas };

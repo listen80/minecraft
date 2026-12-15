@@ -1,9 +1,10 @@
 /* ============================================================
  * 玩家：状态、移动/重力/碰撞、DDA 体素射线，以及挖放方块操作
+ * 水可穿过并有浮力/游泳；玻璃等实心方块参与碰撞
  * ============================================================ */
 
 import THREE from './three.js';
-import { SX, SY, SZ, AIR, PLAYER, RAY_DIST } from './config.js';
+import { SX, SY, SZ, AIR, WATER, SOLID, PLAYER, RAY_DIST, SEA_LEVEL } from './config.js';
 import { getBlock, setBlock, surface, columnIndex } from './world.js';
 import { state } from './state.js';
 import { camera, highlight } from './render.js';
@@ -15,11 +16,19 @@ export const player = {
   fly: false
 };
 
-// 出生点放到地表上方
-(function spawn() {
+// 出生点放到地表上方（出生点若在水下则抬到海平面之上）
+export function resetPlayer() {
   const x = Math.floor(SX / 2), z = Math.floor(SZ / 2);
-  const y = surface[columnIndex(x, z)];
-  player.pos.set(x + 0.5, y + 2.2, z + 0.5);
+  const top = surface[columnIndex(x, z)];
+  const y = Math.max(top, SEA_LEVEL) + 2.2;
+  player.pos.set(x + 0.5, y, z + 0.5);
+  player.vel.set(0, 0, 0);
+  player.onGround = false;
+  player.fly = false;
+}
+
+(function spawn() {
+  resetPlayer();
 })();
 
 function blockedAt(px, py, pz) {
@@ -29,11 +38,19 @@ function blockedAt(px, py, pz) {
   for (let x = minX; x <= maxX; x++) {
     for (let y = minY; y <= maxY; y++) {
       for (let z = minZ; z <= maxZ; z++) {
-        if (getBlock(x, y, z) !== AIR) return true;
+        if (SOLID.has(getBlock(x, y, z))) return true;
       }
     }
   }
   return false;
+}
+
+// 判断玩家身体是否处于水中
+function checkWater() {
+  const px = Math.floor(player.pos.x), py = Math.floor(player.pos.y), pz = Math.floor(player.pos.z);
+  return getBlock(px, py, pz) === WATER ||
+    getBlock(px, py - 1, pz) === WATER ||
+    getBlock(px, py + 1, pz) === WATER;
 }
 
 // 单轴尝试移动，被挡住就退回
@@ -49,7 +66,7 @@ function moveAxis(axis, amount) {
   return true;
 }
 
-/* 体素射线（DDA），返回命中的方块与命中面的法线 */
+/* 体素射线（DDA），返回命中的方块与命中面的法线；水不作为目标 */
 export function raycastVoxel(origin, dir, maxDist = RAY_DIST) {
   let x = Math.floor(origin.x), y = Math.floor(origin.y), z = Math.floor(origin.z);
   const step = [dir.x > 0 ? 1 : dir.x < 0 ? -1 : 0, dir.y > 0 ? 1 : dir.y < 0 ? -1 : 0, dir.z > 0 ? 1 : dir.z < 0 ? -1 : 0];
@@ -65,7 +82,8 @@ export function raycastVoxel(origin, dir, maxDist = RAY_DIST) {
   let dist = 0;
 
   while (dist <= maxDist) {
-    if (getBlock(x, y, z) !== AIR && y >= 0) {
+    const hit = getBlock(x, y, z);
+    if (hit !== AIR && hit !== WATER && y >= 0) {
       return { x, y, z, normal };
     }
     if (tMax[0] < tMax[1] && tMax[0] < tMax[2]) {
@@ -86,6 +104,8 @@ const _wish = new THREE.Vector3();
 const _lookDir = new THREE.Vector3();
 
 export function updatePlayer(dt) {
+  state.inWater = checkWater();
+
   _forward.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
   _right.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
 
@@ -97,12 +117,18 @@ export function updatePlayer(dt) {
     .addScaledVector(_right, mr);
   if (_wish.lengthSq() > 0) _wish.normalize();
 
-  const sprint = !player.fly && state.keys['ShiftLeft'] && mf > 0 ? PLAYER.SPRINT_MULT : 1;
-  const speed = (player.fly ? PLAYER.FLY_SPEED : PLAYER.WALK_SPEED) * sprint;
+  const sprint = !player.fly && !state.inWater && state.keys['ShiftLeft'] && mf > 0 ? PLAYER.SPRINT_MULT : 1;
+  const baseSpeed = player.fly ? PLAYER.FLY_SPEED : (state.inWater ? PLAYER.SWIM_SPEED : PLAYER.WALK_SPEED);
+  const speed = baseSpeed * sprint;
 
   if (player.fly) {
     const vy = (state.keys['Space'] ? 1 : 0) - (state.keys['ShiftLeft'] ? 1 : 0);
     player.vel.y = vy * 8;
+  } else if (state.inWater) {
+    // 入水：弱重力缓慢下沉，空格向上划水
+    player.vel.y -= PLAYER.SWIM_GRAVITY * dt;
+    if (state.keys['Space']) player.vel.y = PLAYER.SWIM_RISE;
+    player.vel.y = Math.max(player.vel.y, PLAYER.MAX_SINK_SPEED);
   } else {
     player.vel.y -= PLAYER.GRAVITY * dt;
     player.vel.y = Math.max(player.vel.y, PLAYER.MAX_FALL_SPEED);
@@ -132,8 +158,7 @@ export function updatePlayer(dt) {
 
   // 掉出世界兜底
   if (player.pos.y < -8) {
-    player.pos.set(SX / 2 + 0.5, SY - 4, SZ / 2 + 0.5);
-    player.vel.set(0, 0, 0);
+    resetPlayer();
   }
 
   camera.position.copy(player.pos);
@@ -169,7 +194,8 @@ export function placeBlock() {
   const ny = state.target.y + state.target.normal[1];
   const nz = state.target.z + state.target.normal[2];
   if (nx < 0 || nx >= SX || nz < 0 || nz >= SZ || ny < 0 || ny >= SY) return;
-  if (getBlock(nx, ny, nz) !== AIR) return;
+  const existing = getBlock(nx, ny, nz);
+  if (existing !== AIR && existing !== WATER) return;    // 空气或水中都可放置
 
   // 不允许把方块放进自己身体里
   const px = player.pos.x, py = player.pos.y, pz = player.pos.z;

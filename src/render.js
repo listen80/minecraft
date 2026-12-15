@@ -1,9 +1,10 @@
 /* ============================================================
  * 渲染：场景/相机/渲染器、图集材质、分块网格合并与局部重建
+ * 实心方块与透明方块（水/玻璃）分别建网格，透明层后置关闭深度写入
  * ============================================================ */
 
 import THREE from './three.js';
-import { SX, SY, SZ, AIR, BLOCKS, CX, CZ, SKY } from './config.js';
+import { SX, SY, SZ, AIR, BLOCKS, CX, CZ, SKY, WATER, GLASS, OPAQUE } from './config.js';
 import { world, blockIndex, getBlock } from './world.js';
 import { atlasCanvas } from './atlas.js';
 
@@ -28,10 +29,19 @@ atlasTexture.generateMipmaps = false;
 atlasTexture.flipY = false;
 atlasTexture.colorSpace = THREE.SRGBColorSpace;
 
-const material = new THREE.MeshBasicMaterial({
+const opaqueMaterial = new THREE.MeshBasicMaterial({
   map: atlasTexture,
   vertexColors: true,
   fog: true
+});
+
+const transparentMaterial = new THREE.MeshBasicMaterial({
+  map: atlasTexture,
+  vertexColors: true,
+  fog: true,
+  transparent: true,
+  opacity: 0.72,
+  depthWrite: false
 });
 
 // 六个面：角点按「左下、右下、右上、左上」排列，保证法线朝外
@@ -45,13 +55,40 @@ const FACES = [
 ];
 
 const CHUNKS_X = Math.ceil(SX / CX), CHUNKS_Z = Math.ceil(SZ / CZ);
-const chunkMeshes = new Map();                            // "cx,cz" -> Mesh
+// "cx,cz" -> { opaque: Mesh|null, transparent: Mesh|null }
+const chunkMeshes = new Map();
+
+// 透明方块（水/玻璃）进入透明层
+const isTransparent = (type) => type === WATER || type === GLASS;
+
+// 面是否需要绘制：按相邻方块是否实心判断
+function faceVisible(type, neighbor) {
+  if (type === WATER) return neighbor === AIR;
+  if (type === GLASS) return neighbor !== GLASS && !OPAQUE.has(neighbor);
+  return !OPAQUE.has(neighbor);
+}
+
+function makeMesh(positions, uvs, colors, indices, material, transparent) {
+  if (positions.length === 0) return null;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = true;
+  if (transparent) mesh.renderOrder = 1;
+  return mesh;
+}
 
 function buildChunk(cx, cz) {
   const x0 = cx * CX, x1 = Math.min(SX, x0 + CX);
   const z0 = cz * CZ, z1 = Math.min(SZ, z0 + CZ);
-  const positions = [], uvs = [], colors = [], indices = [];
   const inset = 0.0015;
+
+  const o = { pos: [], uv: [], col: [], idx: [] };
+  const t = { pos: [], uv: [], col: [], idx: [] };
 
   for (let x = x0; x < x1; x++) {
     for (let z = z0; z < z1; z++) {
@@ -61,27 +98,29 @@ function buildChunk(cx, cz) {
         const def = BLOCKS[type];
         if (!def) continue;
 
+        const buf = isTransparent(type) ? t : o;
+
         for (const face of FACES) {
-          // 相邻方块不透明就跳过这个面
-          if (getBlock(x + face.dir[0], y + face.dir[1], z + face.dir[2]) !== AIR) continue;
+          const neighbor = getBlock(x + face.dir[0], y + face.dir[1], z + face.dir[2]);
+          if (!faceVisible(type, neighbor)) continue;
 
           const tile = face.dir[1] === 1 ? def.top : face.dir[1] === -1 ? def.bottom : def.side;
           const tx = tile % 4, ty = (tile / 4) | 0;
           const u0 = tx / 4 + inset, u1 = (tx + 1) / 4 - inset;
           const v0 = ty / 4 + inset, v1 = (ty + 1) / 4 - inset;
           const shade = face.shade;
-          const base = positions.length / 3;
+          const base = buf.pos.length / 3;
 
           for (let i = 0; i < 4; i++) {
             const c = face.corners[i];
-            positions.push(x + c[0], y + c[1], z + c[2]);
-            uvs.push(
+            buf.pos.push(x + c[0], y + c[1], z + c[2]);
+            buf.uv.push(
               i === 1 || i === 2 ? u1 : u0,
               i === 2 || i === 3 ? v0 : v1
             );
-            colors.push(shade, shade, shade);
+            buf.col.push(shade, shade, shade);
           }
-          indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
         }
       }
     }
@@ -90,23 +129,17 @@ function buildChunk(cx, cz) {
   const key = cx + ',' + cz;
   const old = chunkMeshes.get(key);
   if (old) {
-    scene.remove(old);
-    old.geometry.dispose();
+    for (const m of [old.opaque, old.transparent]) {
+      if (m) { scene.remove(m); m.geometry.dispose(); }
+    }
     chunkMeshes.delete(key);
   }
-  if (positions.length === 0) return;
 
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
-  geometry.computeBoundingSphere();
-
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = true;
-  chunkMeshes.set(key, mesh);
-  scene.add(mesh);
+  const opaque = makeMesh(o.pos, o.uv, o.col, o.idx, opaqueMaterial, false);
+  const transparent = makeMesh(t.pos, t.uv, t.col, t.idx, transparentMaterial, true);
+  if (opaque) scene.add(opaque);
+  if (transparent) scene.add(transparent);
+  chunkMeshes.set(key, { opaque, transparent });
 }
 
 export function buildAllChunks() {
