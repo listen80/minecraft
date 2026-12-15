@@ -287,7 +287,10 @@ drawTile(TILE.WATER, (ox, oy) => {
    3. 世界数据与地形生成
    ============================================================ */
 const world = new Uint8Array(SX * SY * SZ);
+// 地表高度缓存：生成地形时记录，供种树、出生点复用，避免逐列反复向下扫描
+const surface = new Int16Array(SX * SZ);
 const blockIndex = (x, y, z) => (y * SZ + z) * SX + x;
+const columnIndex = (x, z) => x * SZ + z;
 
 function getBlock(x, y, z) {
   if (y < 0) return 3;                                   // 底部视作基岩，防止掉出世界
@@ -343,6 +346,7 @@ function generateWorld() {
         else type = h <= 9 ? 8 : 1;                     // 低处沙滩，其余草地
         setBlock(x, y, z, type);
       }
+      surface[columnIndex(x, z)] = h;
     }
   }
 
@@ -350,10 +354,7 @@ function generateWorld() {
   for (let x = 4; x < SX - 4; x += 1) {
     for (let z = 4; z < SZ - 4; z += 1) {
       if (seeded(x, z, 71) > 0.978) {
-        let top = -1;
-        for (let y = SY - 2; y >= 0; y--) {
-          if (getBlock(x, y, z) !== AIR) { top = y; break; }
-        }
+        const top = surface[columnIndex(x, z)];
         if (top < 10 || top > SY - 9 || getBlock(x, top, z) !== 1) continue;
         const trunk = 4 + Math.floor(seeded(x, z, 89) * 3);
         for (let i = 1; i <= trunk; i++) setBlock(x, top + i, z, 5);
@@ -413,14 +414,19 @@ const FACES = [
   { dir: [0, 0, 1], shade: 0.9, corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] }
 ];
 
-let terrain = null;
+/* 4. 渲染：按分块合并网格，编辑方块时只局部重建受影响的块 */
+const CX = 14, CZ = 14;                                  // 单块横向尺寸（56 可整除）
+const CHUNKS_X = Math.ceil(SX / CX), CHUNKS_Z = Math.ceil(SZ / CZ);
+const chunkMeshes = new Map();                            // "cx,cz" -> Mesh
 
-function buildTerrain() {
+function buildChunk(cx, cz) {
+  const x0 = cx * CX, x1 = Math.min(SX, x0 + CX);
+  const z0 = cz * CZ, z1 = Math.min(SZ, z0 + CZ);
   const positions = [], uvs = [], colors = [], indices = [];
   const inset = 0.0015;
 
-  for (let x = 0; x < SX; x++) {
-    for (let z = 0; z < SZ; z++) {
+  for (let x = x0; x < x1; x++) {
+    for (let z = z0; z < z1; z++) {
       for (let y = 0; y < SY; y++) {
         const type = world[blockIndex(x, y, z)];
         if (type === AIR) continue;
@@ -432,23 +438,35 @@ function buildTerrain() {
           if (getBlock(x + face.dir[0], y + face.dir[1], z + face.dir[2]) !== AIR) continue;
 
           const tile = face.dir[1] === 1 ? def.top : face.dir[1] === -1 ? def.bottom : def.side;
-          const tx = tile % 4, ty = Math.floor(tile / 4);
+          const tx = tile % 4, ty = (tile / 4) | 0;
           const u0 = tx / 4 + inset, u1 = (tx + 1) / 4 - inset;
           const v0 = ty / 4 + inset, v1 = (ty + 1) / 4 - inset;
-          const quadUv = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
+          const shade = face.shade;
           const base = positions.length / 3;
 
           for (let i = 0; i < 4; i++) {
             const c = face.corners[i];
             positions.push(x + c[0], y + c[1], z + c[2]);
-            uvs.push(quadUv[i][0], quadUv[i][1]);
-            colors.push(face.shade, face.shade, face.shade);
+            uvs.push(
+              i === 1 || i === 2 ? u1 : u0,
+              i === 2 || i === 3 ? v0 : v1
+            );
+            colors.push(shade, shade, shade);
           }
           indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
         }
       }
     }
   }
+
+  const key = cx + ',' + cz;
+  const old = chunkMeshes.get(key);
+  if (old) {
+    scene.remove(old);
+    old.geometry.dispose();
+    chunkMeshes.delete(key);
+  }
+  if (positions.length === 0) return;
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -457,16 +475,37 @@ function buildTerrain() {
   geometry.setIndex(indices);
   geometry.computeBoundingSphere();
 
-  if (terrain) {
-    scene.remove(terrain);
-    terrain.geometry.dispose();
-  }
-  terrain = new THREE.Mesh(geometry, material);
-  terrain.frustumCulled = true;
-  scene.add(terrain);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = true;
+  chunkMeshes.set(key, mesh);
+  scene.add(mesh);
 }
 
-buildTerrain();
+function buildAllChunks() {
+  for (let cx = 0; cx < CHUNKS_X; cx++) {
+    for (let cz = 0; cz < CHUNKS_Z; cz++) buildChunk(cx, cz);
+  }
+}
+
+// 编辑点所在块必须重建；仅当贴在某侧边界时，才需顺带重建该方向邻块
+// （贴边方块朝邻块一侧的外露面，几何数据落在邻块网格里）
+function rebuildAround(x, z) {
+  const cx = Math.floor(x / CX), cz = Math.floor(z / CZ);
+  const x0 = cx * CX, z0 = cz * CZ;
+  const x1 = Math.min(SX, x0 + CX), z1 = Math.min(SZ, z0 + CZ);
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      if (dx < 0 && x !== x0) continue;
+      if (dx > 0 && x !== x1 - 1) continue;
+      if (dz < 0 && z !== z0) continue;
+      if (dz > 0 && z !== z1 - 1) continue;
+      const nx = cx + dx, nz = cz + dz;
+      if (nx >= 0 && nx < CHUNKS_X && nz >= 0 && nz < CHUNKS_Z) buildChunk(nx, nz);
+    }
+  }
+}
+
+buildAllChunks();
 
 /* 选中方块的线框 */
 const highlight = new THREE.LineSegments(
@@ -495,8 +534,7 @@ const player = {
 // 出生点放到地表上方
 (function spawn() {
   const x = Math.floor(SX / 2), z = Math.floor(SZ / 2);
-  let y = SY - 2;
-  while (y > 0 && getBlock(x, y, z) === AIR) y--;
+  const y = surface[columnIndex(x, z)];
   player.pos.set(x + 0.5, y + 2.2, z + 0.5);
 })();
 
@@ -564,6 +602,7 @@ const keys = Object.create(null);
 let yaw = -Math.PI * 0.75, pitch = -0.12;
 let locked = false;
 let dirty = false;
+let editX = 0, editZ = 0;
 let target = null;
 let selected = 1;
 
@@ -571,7 +610,7 @@ const canvas = renderer.domElement;
 const overlay = document.getElementById('overlay');
 
 function requestLock() {
-  canvas.requestPointerLock?.();
+  try { canvas.requestPointerLock?.(); } catch (_) { /* 部分浏览器在非用户手势下会抛错 */ }
 }
 
 canvas.addEventListener('mousedown', e => {
@@ -601,13 +640,14 @@ document.addEventListener('mousemove', e => {
 
 document.addEventListener('keydown', e => {
   keys[e.code] = true;
+  if (e.code === 'Space') e.preventDefault();
+  if (e.repeat) return;                            // 忽略按键自动重复，避免长按跳格/误切
   if (e.code === 'KeyF') {
     player.fly = !player.fly;
     player.vel.y = 0;
     flashName(player.fly ? '飞行模式：开' : '飞行模式：关');
   }
   if (/^Digit[1-8]$/.test(e.code)) selectBlock(Number(e.code.slice(5)) - 1);
-  if (e.code === 'Space') e.preventDefault();
 });
 
 document.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -628,7 +668,9 @@ canvas.addEventListener('click', () => { if (!locked) requestLock(); });
 function breakBlock() {
   if (!target) return;
   if (target.y <= 0) return;                     // 保护最底层
-  if (setBlock(target.x, target.y, target.z, AIR)) dirty = true;
+  if (setBlock(target.x, target.y, target.z, AIR)) {
+    dirty = true; editX = target.x; editZ = target.z;
+  }
 }
 
 function placeBlock() {
@@ -646,7 +688,9 @@ function placeBlock() {
   const overlapY = ny + 1 > py - EYE_HEIGHT && ny < py + HEAD_ROOM;
   if (overlapX && overlapY && overlapZ) return;
 
-  if (setBlock(nx, ny, nz, selected)) dirty = true;
+  if (setBlock(nx, ny, nz, selected)) {
+    dirty = true; editX = nx; editZ = nz;
+  }
 }
 
 /* ============================================================
@@ -701,18 +745,25 @@ const clock = new THREE.Clock();
 const coordsEl = document.getElementById('coords');
 const fpsEl = document.getElementById('fps');
 let fpsAcc = 0, fpsFrames = 0;
+let lastCoordsText = '';
+
+// 复用的临时向量，避免每帧 new Vector3 造成 GC 抖动
+const _forward = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _wish = new THREE.Vector3();
+const _lookDir = new THREE.Vector3();
 
 function updatePlayer(dt) {
-  const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-  const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  _forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+  _right.set(Math.cos(yaw), 0, -Math.sin(yaw));
 
   const mf = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
   const mr = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
 
-  const wish = new THREE.Vector3()
-    .addScaledVector(forward, mf)
-    .addScaledVector(right, mr);
-  if (wish.lengthSq() > 0) wish.normalize();
+  _wish.set(0, 0, 0)
+    .addScaledVector(_forward, mf)
+    .addScaledVector(_right, mr);
+  if (_wish.lengthSq() > 0) _wish.normalize();
 
   const sprint = !player.fly && keys['ShiftLeft'] && mf > 0 ? 1.55 : 1;
   const speed = (player.fly ? 10 : 5.0) * sprint;
@@ -729,8 +780,8 @@ function updatePlayer(dt) {
     }
   }
 
-  const dx = wish.x * speed * dt;
-  const dz = wish.z * speed * dt;
+  const dx = _wish.x * speed * dt;
+  const dz = _wish.z * speed * dt;
   const dy = player.vel.y * dt;
 
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz), Math.abs(dy)) / 0.16));
@@ -758,8 +809,8 @@ function updatePlayer(dt) {
 }
 
 function updateTarget() {
-  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  target = raycastVoxel(camera.position, dir, 7);
+  _lookDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  target = raycastVoxel(camera.position, _lookDir, 7);
   if (target) {
     highlight.visible = true;
     highlight.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
@@ -776,7 +827,7 @@ function animate() {
   updateTarget();
 
   if (dirty) {
-    buildTerrain();
+    rebuildAround(editX, editZ);
     dirty = false;
   }
 
@@ -788,7 +839,11 @@ function animate() {
     fpsAcc = 0; fpsFrames = 0;
   }
   const p = player.pos;
-  coordsEl.textContent = `x ${p.x.toFixed(1)} · y ${p.y.toFixed(1)} · z ${p.z.toFixed(1)}${player.fly ? ' · 飞行' : ''}`;
+  const coordsText = `x ${p.x.toFixed(1)} · y ${p.y.toFixed(1)} · z ${p.z.toFixed(1)}${player.fly ? ' · 飞行' : ''}`;
+  if (coordsText !== lastCoordsText) {
+    coordsEl.textContent = coordsText;
+    lastCoordsText = coordsText;
+  }
 }
 
 addEventListener('resize', () => {
