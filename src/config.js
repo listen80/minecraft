@@ -17,6 +17,8 @@ export const GLASS = 11;
 export const COAL = 12;
 export const IRON = 13;
 export const SNOW = 14;
+export const SLAB = 15;
+export const STAIR = 16;
 
 // 图集编号：4x4 共 16 格，每格 16x16 像素
 export const TILE = {
@@ -40,21 +42,37 @@ export const BLOCKS = {
   [GLASS]: { name: '玻璃', top: TILE.GLASS, side: TILE.GLASS, bottom: TILE.GLASS },
   [COAL]: { name: '煤矿石', top: TILE.COAL_ORE, side: TILE.COAL_ORE, bottom: TILE.COAL_ORE },
   [IRON]: { name: '铁矿石', top: TILE.IRON_ORE, side: TILE.IRON_ORE, bottom: TILE.IRON_ORE },
-  [SNOW]: { name: '雪块', top: TILE.SNOW, side: TILE.SNOW, bottom: TILE.SNOW }
+  [SNOW]: { name: '雪块', top: TILE.SNOW, side: TILE.SNOW, bottom: TILE.SNOW },
+  [SLAB]: { name: '木板台阶', top: TILE.PLANK, side: TILE.PLANK, bottom: TILE.PLANK },
+  [STAIR]: { name: '圆石楼梯', top: TILE.COBBLE, side: TILE.COBBLE, bottom: TILE.COBBLE }
 };
 
-export const HOTBAR = [1, 2, 3, 4, 5, 6, 7, 8, BRICK, GLASS, COAL, IRON];
+// 半高方块形状：若干 AABB 盒子 [minX,minY,minZ, maxX,maxY,maxZ]（方块局部坐标 0..1）
+// 楼梯拆成三个半高盒：后下、前下、后上，相邻接触均为整面，便于剔除内部面
+export const SHAPES = {
+  [SLAB]: [[0, 0, 0, 1, 0.5, 1]],
+  [STAIR]: [
+    [0, 0, 0, 1, 0.5, 0.5],
+    [0, 0, 0.5, 1, 0.5, 1],
+    [0, 0.5, 0, 1, 1, 0.5]
+  ]
+};
+
+export const HOTBAR = [1, 2, 3, 4, 5, 6, 7, 8, BRICK, GLASS, COAL, IRON, SLAB, STAIR];
 
 // 挖掘硬度（秒）：数值越大越难挖
 export const MINE_TIME = {
   1: 0.5, 2: 0.5, 3: 1.2, 4: 1.0, 5: 0.9, 6: 0.7, 7: 0.3, 8: 0.6,
-  [BRICK]: 1.1, [GLASS]: 0.3, [COAL]: 1.1, [IRON]: 1.4
+  [BRICK]: 1.1, [GLASS]: 0.3, [COAL]: 1.1, [IRON]: 1.4,
+  [SLAB]: 0.7, [STAIR]: 1.0
 };
 
-// 实心（不透明）方块集合，用于面剔除与碰撞判断
+// 实心（不透明）方块集合，用于面剔除与 AO 遮挡判断
 export const OPAQUE = new Set([1, 2, 3, 4, 5, 6, 7, 8, BRICK, COAL, IRON, SNOW]);
-// 不可穿过的实心方块（玻璃也算实心，水可穿过）
-export const SOLID = new Set([1, 2, 3, 4, 5, 6, 7, 8, BRICK, GLASS, COAL, IRON, SNOW]);
+// 不可穿过的实心方块（玻璃也算实心，水可穿过；半高台阶/楼梯按形状盒参与碰撞）
+export const SOLID = new Set([1, 2, 3, 4, 5, 6, 7, 8, BRICK, GLASS, COAL, IRON, SNOW, SLAB, STAIR]);
+// 半高（非整立方）方块：几何由 SHAPES 拼装
+export const HALF = new Set([SLAB, STAIR]);
 
 // 海平面（低洼处积水到该高度）
 export const SEA_LEVEL = 8;
