@@ -1,0 +1,60 @@
+/* ============================================================
+ * 输入：键盘、鼠标、滚轮、指针锁定事件绑定
+ * 只负责采集输入并转发到玩家逻辑 / 界面逻辑
+ * ============================================================ */
+
+import { HOTBAR, LOOK_SPEED } from './config.js';
+import { state } from './state.js';
+import { player, breakBlock, placeBlock, resetKeys } from './player.js';
+import { selectBlock, flashName } from './ui.js';
+import { renderer, lockPointer } from './render.js';
+
+export function initInput() {
+  const canvas = renderer.domElement;
+  const overlay = document.getElementById('overlay');
+
+  canvas.addEventListener('mousedown', e => {
+    if (!state.locked) return;
+    if (e.button === 0) breakBlock();
+    else if (e.button === 2) placeBlock();
+  });
+
+  document.addEventListener('contextmenu', e => e.preventDefault());
+
+  document.addEventListener('pointerlockchange', () => {
+    state.locked = document.pointerLockElement === canvas;
+    overlay.hidden = state.locked;
+    if (!state.locked) resetKeys();
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!state.locked) return;
+    state.yaw -= e.movementX * LOOK_SPEED;
+    state.pitch -= e.movementY * LOOK_SPEED;
+    state.pitch = Math.max(-1.54, Math.min(1.54, state.pitch));
+  });
+
+  document.addEventListener('keydown', e => {
+    state.keys[e.code] = true;
+    if (e.code === 'Space') e.preventDefault();
+    if (e.repeat) return;                            // 忽略按键自动重复，避免长按跳格/误切
+    if (e.code === 'KeyF') {
+      player.fly = !player.fly;
+      player.vel.y = 0;
+      flashName(player.fly ? '飞行模式：开' : '飞行模式：关');
+    }
+    if (/^Digit[1-8]$/.test(e.code)) selectBlock(Number(e.code.slice(5)) - 1);
+  });
+
+  document.addEventListener('keyup', e => { state.keys[e.code] = false; });
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const step = e.deltaY > 0 ? 1 : -1;
+    const idx = HOTBAR.indexOf(state.selected);
+    selectBlock((idx + step + HOTBAR.length) % HOTBAR.length);
+  }, { passive: false });
+
+  document.getElementById('play').addEventListener('click', lockPointer);
+  canvas.addEventListener('click', () => { if (!state.locked) lockPointer(); });
+}

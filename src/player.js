@@ -1,0 +1,191 @@
+/* ============================================================
+ * 玩家：状态、移动/重力/碰撞、DDA 体素射线，以及挖放方块操作
+ * ============================================================ */
+
+import THREE from './three.js';
+import { SX, SY, SZ, AIR, PLAYER, RAY_DIST } from './config.js';
+import { getBlock, setBlock, surface, columnIndex } from './world.js';
+import { state } from './state.js';
+import { camera, highlight } from './render.js';
+
+export const player = {
+  pos: new THREE.Vector3(SX / 2 + 0.5, 20, SZ / 2 + 0.5),
+  vel: new THREE.Vector3(),
+  onGround: false,
+  fly: false
+};
+
+// 出生点放到地表上方
+(function spawn() {
+  const x = Math.floor(SX / 2), z = Math.floor(SZ / 2);
+  const y = surface[columnIndex(x, z)];
+  player.pos.set(x + 0.5, y + 2.2, z + 0.5);
+})();
+
+function blockedAt(px, py, pz) {
+  const minX = Math.floor(px - PLAYER.HALF_WIDTH), maxX = Math.floor(px + PLAYER.HALF_WIDTH);
+  const minY = Math.floor(py - PLAYER.EYE_HEIGHT), maxY = Math.floor(py + PLAYER.HEAD_ROOM);
+  const minZ = Math.floor(pz - PLAYER.HALF_WIDTH), maxZ = Math.floor(pz + PLAYER.HALF_WIDTH);
+  for (let x = minX; x <= maxX; x++) {
+    for (let y = minY; y <= maxY; y++) {
+      for (let z = minZ; z <= maxZ; z++) {
+        if (getBlock(x, y, z) !== AIR) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// 单轴尝试移动，被挡住就退回
+function moveAxis(axis, amount) {
+  if (amount === 0) return true;
+  const p = player.pos;
+  const before = p[axis];
+  p[axis] = before + amount;
+  if (blockedAt(p.x, p.y, p.z)) {
+    p[axis] = before;
+    return false;
+  }
+  return true;
+}
+
+/* 体素射线（DDA），返回命中的方块与命中面的法线 */
+export function raycastVoxel(origin, dir, maxDist = RAY_DIST) {
+  let x = Math.floor(origin.x), y = Math.floor(origin.y), z = Math.floor(origin.z);
+  const step = [dir.x > 0 ? 1 : dir.x < 0 ? -1 : 0, dir.y > 0 ? 1 : dir.y < 0 ? -1 : 0, dir.z > 0 ? 1 : dir.z < 0 ? -1 : 0];
+  const inv = [dir.x !== 0 ? Math.abs(1 / dir.x) : Infinity, dir.y !== 0 ? Math.abs(1 / dir.y) : Infinity, dir.z !== 0 ? Math.abs(1 / dir.z) : Infinity];
+
+  let tMax = [
+    step[0] > 0 ? (x + 1 - origin.x) * inv[0] : step[0] < 0 ? (origin.x - x) * inv[0] : Infinity,
+    step[1] > 0 ? (y + 1 - origin.y) * inv[1] : step[1] < 0 ? (origin.y - y) * inv[1] : Infinity,
+    step[2] > 0 ? (z + 1 - origin.z) * inv[2] : step[2] < 0 ? (origin.z - z) * inv[2] : Infinity
+  ];
+
+  let normal = [0, 0, 0];
+  let dist = 0;
+
+  while (dist <= maxDist) {
+    if (getBlock(x, y, z) !== AIR && y >= 0) {
+      return { x, y, z, normal };
+    }
+    if (tMax[0] < tMax[1] && tMax[0] < tMax[2]) {
+      x += step[0]; dist = tMax[0]; tMax[0] += inv[0]; normal = [-step[0], 0, 0];
+    } else if (tMax[1] < tMax[2]) {
+      y += step[1]; dist = tMax[1]; tMax[1] += inv[1]; normal = [0, -step[1], 0];
+    } else {
+      z += step[2]; dist = tMax[2]; tMax[2] += inv[2]; normal = [0, 0, -step[2]];
+    }
+  }
+  return null;
+}
+
+// 复用的临时向量，避免每帧 new Vector3 造成 GC 抖动
+const _forward = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _wish = new THREE.Vector3();
+const _lookDir = new THREE.Vector3();
+
+export function updatePlayer(dt) {
+  _forward.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+  _right.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+
+  const mf = (state.keys['KeyW'] ? 1 : 0) - (state.keys['KeyS'] ? 1 : 0);
+  const mr = (state.keys['KeyD'] ? 1 : 0) - (state.keys['KeyA'] ? 1 : 0);
+
+  _wish.set(0, 0, 0)
+    .addScaledVector(_forward, mf)
+    .addScaledVector(_right, mr);
+  if (_wish.lengthSq() > 0) _wish.normalize();
+
+  const sprint = !player.fly && state.keys['ShiftLeft'] && mf > 0 ? PLAYER.SPRINT_MULT : 1;
+  const speed = (player.fly ? PLAYER.FLY_SPEED : PLAYER.WALK_SPEED) * sprint;
+
+  if (player.fly) {
+    const vy = (state.keys['Space'] ? 1 : 0) - (state.keys['ShiftLeft'] ? 1 : 0);
+    player.vel.y = vy * 8;
+  } else {
+    player.vel.y -= PLAYER.GRAVITY * dt;
+    player.vel.y = Math.max(player.vel.y, PLAYER.MAX_FALL_SPEED);
+    if (state.keys['Space'] && player.onGround) {
+      player.vel.y = PLAYER.JUMP_SPEED;
+      player.onGround = false;
+    }
+  }
+
+  const dx = _wish.x * speed * dt;
+  const dz = _wish.z * speed * dt;
+  const dy = player.vel.y * dt;
+
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz), Math.abs(dy)) / PLAYER.STEP_LENGTH));
+  const sx = dx / steps, sy = dy / steps, sz = dz / steps;
+
+  player.onGround = false;
+  for (let i = 0; i < steps; i++) {
+    moveAxis('x', sx);
+    moveAxis('z', sz);
+    const moved = moveAxis('y', sy);
+    if (!moved) {
+      if (sy < 0) player.onGround = true;
+      player.vel.y = 0;
+    }
+  }
+
+  // 掉出世界兜底
+  if (player.pos.y < -8) {
+    player.pos.set(SX / 2 + 0.5, SY - 4, SZ / 2 + 0.5);
+    player.vel.set(0, 0, 0);
+  }
+
+  camera.position.copy(player.pos);
+  camera.rotation.set(state.pitch, state.yaw, 0);
+}
+
+export function updateTarget() {
+  _lookDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  state.target = raycastVoxel(camera.position, _lookDir, RAY_DIST);
+  if (state.target) {
+    highlight.visible = true;
+    highlight.position.set(state.target.x + 0.5, state.target.y + 0.5, state.target.z + 0.5);
+  } else {
+    highlight.visible = false;
+  }
+}
+
+/* 方块操作 */
+
+export function breakBlock() {
+  if (!state.target) return;
+  if (state.target.y <= 0) return;                     // 保护最底层
+  if (setBlock(state.target.x, state.target.y, state.target.z, AIR)) {
+    state.dirty = true;
+    state.editX = state.target.x;
+    state.editZ = state.target.z;
+  }
+}
+
+export function placeBlock() {
+  if (!state.target) return;
+  const nx = state.target.x + state.target.normal[0];
+  const ny = state.target.y + state.target.normal[1];
+  const nz = state.target.z + state.target.normal[2];
+  if (nx < 0 || nx >= SX || nz < 0 || nz >= SZ || ny < 0 || ny >= SY) return;
+  if (getBlock(nx, ny, nz) !== AIR) return;
+
+  // 不允许把方块放进自己身体里
+  const px = player.pos.x, py = player.pos.y, pz = player.pos.z;
+  const overlapX = nx + 1 > px - PLAYER.HALF_WIDTH && nx < px + PLAYER.HALF_WIDTH;
+  const overlapZ = nz + 1 > pz - PLAYER.HALF_WIDTH && nz < pz + PLAYER.HALF_WIDTH;
+  const overlapY = ny + 1 > py - PLAYER.EYE_HEIGHT && ny < py + PLAYER.HEAD_ROOM;
+  if (overlapX && overlapY && overlapZ) return;
+
+  if (setBlock(nx, ny, nz, state.selected)) {
+    state.dirty = true;
+    state.editX = nx;
+    state.editZ = nz;
+  }
+}
+
+// 清空按键状态（指针解锁时调用，避免按键卡住）
+export function resetKeys() {
+  for (const k of Object.keys(state.keys)) state.keys[k] = false;
+}
