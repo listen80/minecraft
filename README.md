@@ -23,7 +23,20 @@
 
 ```
 minecraft/
-├── index.html          # 沙盒主页面（入口，含引擎逻辑）
+├── index.html          # 页面入口，仅挂载画布与 UI 骨架，脚本由 src/main.js 加载
+├── src/                # 引擎模块（按职责拆分）
+│   ├── main.js         # 入口装配：生成世界、启动主循环
+│   ├── config.js       # 世界尺寸、方块定义、图集、物理常量
+│   ├── three.js        # Three.js 加载（本地优先，失败回退 CDN）
+│   ├── state.js        # 跨模块共享的可变状态
+│   ├── world.js        # 体素网格存储、地表高度缓存与读写
+│   ├── terrain.js      # 噪声地形生成与种树
+│   ├── atlas.js        # 程序化像素贴图图集
+│   ├── render.js       # 场景/相机/渲染器、分块网格与局部重建
+│   ├── player.js       # 玩家状态、移动碰撞、射线、挖放操作
+│   ├── ui.js           # 快捷栏、坐标/FPS、名称浮层
+│   ├── input.js        # 键盘/鼠标/滚轮/指针锁定事件绑定
+│   └── util.js         # 通用工具（确定性伪随机）
 ├── lib/
 │   └── three.module.js # Three.js r158（离线优先，失败回退 CDN）
 └── demo/               # 早期 Three.js 文字平面实验
