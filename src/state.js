@@ -18,5 +18,9 @@ export const state = {
   // 世界是否被改动、待重建网格；editX/editZ 记录编辑坐标
   dirty: false,
   editX: 0,
-  editZ: 0
+  editZ: 0,
+  // 世界种子（同种子复现相同地形）
+  seed: 1,
+  // 玩家是否处于水中
+  inWater: false
 };

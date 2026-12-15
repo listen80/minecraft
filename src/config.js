@@ -10,11 +10,16 @@ export const SZ = 56;
 
 export const AIR = 0;
 
+// 方块类型 ID
+export const WATER = 9;
+export const BRICK = 10;
+export const GLASS = 11;
+
 // 图集编号：4x4 共 16 格，每格 16x16 像素
 export const TILE = {
   GRASS_TOP: 0, DIRT: 1, GRASS_SIDE: 2, STONE: 3,
   WOOD_SIDE: 4, WOOD_TOP: 5, LEAVES: 6, SAND: 7,
-  COBBLE: 8, PLANK: 9, BRICK: 10, WATER: 11
+  COBBLE: 8, PLANK: 9, BRICK: 10, WATER: 11, GLASS: 12
 };
 
 export const BLOCKS = {
@@ -25,10 +30,21 @@ export const BLOCKS = {
   5: { name: '原木', top: TILE.WOOD_TOP, side: TILE.WOOD_SIDE, bottom: TILE.WOOD_TOP },
   6: { name: '木板', top: TILE.PLANK, side: TILE.PLANK, bottom: TILE.PLANK },
   7: { name: '树叶', top: TILE.LEAVES, side: TILE.LEAVES, bottom: TILE.LEAVES },
-  8: { name: '沙子', top: TILE.SAND, side: TILE.SAND, bottom: TILE.SAND }
+  8: { name: '沙子', top: TILE.SAND, side: TILE.SAND, bottom: TILE.SAND },
+  [WATER]: { name: '水', top: TILE.WATER, side: TILE.WATER, bottom: TILE.WATER },
+  [BRICK]: { name: '砖块', top: TILE.BRICK, side: TILE.BRICK, bottom: TILE.BRICK },
+  [GLASS]: { name: '玻璃', top: TILE.GLASS, side: TILE.GLASS, bottom: TILE.GLASS }
 };
 
-export const HOTBAR = [1, 2, 3, 4, 5, 6, 7, 8];
+export const HOTBAR = [1, 2, 3, 4, 5, 6, 7, 8, BRICK, GLASS];
+
+// 实心（不透明）方块集合，用于面剔除与碰撞判断
+export const OPAQUE = new Set([1, 2, 3, 4, 5, 6, 7, 8, BRICK]);
+// 不可穿过的实心方块（玻璃也算实心，水可穿过）
+export const SOLID = new Set([1, 2, 3, 4, 5, 6, 7, 8, BRICK, GLASS]);
+
+// 海平面（低洼处积水到该高度）
+export const SEA_LEVEL = 8;
 
 // 图集像素规格
 export const ATLAS_SIZE = 64;
@@ -49,7 +65,12 @@ export const PLAYER = {
   FLY_SPEED: 10,
   SPRINT_MULT: 1.55,
   MAX_FALL_SPEED: -55,
-  STEP_LENGTH: 0.16
+  STEP_LENGTH: 0.16,
+  // 游泳/入水
+  SWIM_SPEED: 3.2,
+  SWIM_GRAVITY: 9,
+  SWIM_RISE: 5.6,
+  MAX_SINK_SPEED: -3.2
 };
 
 // 视角鼠标灵敏度

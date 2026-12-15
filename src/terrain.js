@@ -1,26 +1,28 @@
 /* ============================================================
- * 地形生成：平滑值噪声分形 + 边缘岛屿过渡 + 随机种树
+ * 地形生成：种子驱动的平滑值噪声分形 + 边缘岛屿过渡 + 低洼积水 + 随机种树
  * ============================================================ */
 
-import { SX, SY, SZ, AIR } from './config.js';
+import { SX, SY, SZ, AIR, WATER, SEA_LEVEL } from './config.js';
 import { world, surface, setBlock, getBlock, columnIndex } from './world.js';
 import { seeded } from './util.js';
+import { state } from './state.js';
 
-// 平滑值噪声
-function smoothNoise(x, z, freq, seed) {
+// 平滑值噪声；octave 与全局种子共同决定结果
+function smoothNoise(x, z, freq, octave) {
   const fx = x * freq, fz = z * freq;
   const x0 = Math.floor(fx), z0 = Math.floor(fz);
   const tx = fx - x0, tz = fz - z0;
   const u = tx * tx * (3 - 2 * tx), v = tz * tz * (3 - 2 * tz);
-  const a = seeded(x0, z0, seed), b = seeded(x0 + 1, z0, seed);
-  const c = seeded(x0, z0 + 1, seed), d = seeded(x0 + 1, z0 + 1, seed);
+  const salt = state.seed + octave * 97 + 7;
+  const a = seeded(x0, z0, salt), b = seeded(x0 + 1, z0, salt);
+  const c = seeded(x0, z0 + 1, salt), d = seeded(x0 + 1, z0 + 1, salt);
   return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
 }
 
 function heightAt(x, z) {
   let sum = 0, amp = 1, total = 0, freq = 1 / 30;
   for (let o = 0; o < 4; o++) {
-    sum += smoothNoise(x, z, freq, o * 97 + 7) * amp;
+    sum += smoothNoise(x, z, freq, o) * amp;
     total += amp;
     amp *= 0.5;
     freq *= 2.13;
@@ -45,20 +47,25 @@ export function generateWorld() {
         let type;
         if (y < h - 3) type = 3;                       // 石头
         else if (y < h) type = 2;                       // 泥土
-        else type = h <= 9 ? 8 : 1;                     // 低处沙滩，其余草地
+        else type = h <= SEA_LEVEL + 1 ? 8 : 1;         // 近水沙滩，其余草地
         setBlock(x, y, z, type);
+      }
+
+      // 低洼处积水到海平面
+      if (h <= SEA_LEVEL) {
+        for (let y = h + 1; y <= SEA_LEVEL; y++) setBlock(x, y, z, WATER);
       }
       surface[columnIndex(x, z)] = h;
     }
   }
 
-  // 种树
+  // 种树：只长在高于水面的草地上，密度适度
   for (let x = 4; x < SX - 4; x += 1) {
     for (let z = 4; z < SZ - 4; z += 1) {
-      if (seeded(x, z, 71) > 0.978) {
+      if (seeded(x, z, state.seed + 71) > 0.982) {
         const top = surface[columnIndex(x, z)];
-        if (top < 10 || top > SY - 9 || getBlock(x, top, z) !== 1) continue;
-        const trunk = 4 + Math.floor(seeded(x, z, 89) * 3);
+        if (top <= SEA_LEVEL + 1 || top > SY - 9 || getBlock(x, top, z) !== 1) continue;
+        const trunk = 4 + Math.floor(seeded(x, z, state.seed + 89) * 3);
         for (let i = 1; i <= trunk; i++) setBlock(x, top + i, z, 5);
         const crownY = top + trunk;
         for (let dx = -2; dx <= 2; dx++) {
