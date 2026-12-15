@@ -70,7 +70,8 @@ export function blockColor(type) {
   const map = {
     1: '#5aa832', 2: '#8a5a34', 3: '#8a8a8a', 4: '#7f7f7f',
     5: '#6b4a2a', 6: '#a97c46', 7: '#2f7d32', 8: '#dbcf9a',
-    [10]: '#b4473a', [11]: '#cfeef2', [12]: '#3a3a3a', [13]: '#9a8a7a'
+    [10]: '#b4473a', [11]: '#cfeef2', [12]: '#3a3a3a', [13]: '#9a8a7a',
+    [15]: '#a97c46', [16]: '#7f7f7f'
   };
   return map[type] || '#999999';
 }
