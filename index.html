@@ -41,7 +41,7 @@
     border: 1px solid rgba(255, 255, 255, .18); z-index: 6;
   }
   .slot {
-    position: relative; width: 52px; height: 52px; border-radius: 7px;
+    position: relative; width: 46px; height: 46px; border-radius: 7px;
     border: 2px solid rgba(255, 255, 255, .22); overflow: hidden;
     background: rgba(0, 0, 0, .25); cursor: pointer;
     transition: border-color .15s, transform .15s;
@@ -88,6 +88,18 @@
   .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0 0 22px; font-size: 13px; }
   .keys dt { font: 700 12px/1.6 ui-monospace, monospace; color: #4ade80; white-space: nowrap; }
   .keys dd { margin: 0; color: #b9c6d4; }
+  .seed-row { display: flex; gap: 8px; margin: 0 0 18px; }
+  .seed-row input {
+    flex: 1; padding: 9px 11px; border-radius: 9px; border: 1px solid rgba(255,255,255,.2);
+    background: rgba(0,0,0,.3); color: #fff; font: 13px/1 inherit;
+  }
+  .seed-row input::placeholder { color: #8a99a8; }
+  .seed-row button {
+    padding: 9px 13px; border: 0; border-radius: 9px; cursor: pointer;
+    background: rgba(74, 222, 128, .18); color: #4ade80; font: 700 13px/1 inherit;
+    border: 1px solid rgba(74, 222, 128, .35);
+  }
+  .seed-row button:hover { background: rgba(74, 222, 128, .28); }
   #play {
     width: 100%; padding: 13px; border: 0; border-radius: 11px; cursor: pointer;
     background: linear-gradient(135deg, #4ade80, #22c55e); color: #05230f;
@@ -101,7 +113,7 @@
 <body>
 <canvas id="scene"></canvas>
 <div id="crosshair"></div>
-<div id="hud"><span id="coords">x 0 · y 0 · z 0</span><span id="fps">-- FPS</span></div>
+<div id="hud"><span id="coords">x 0 · y 0 · z 0</span><span id="seed">种子 -</span><span id="fps">-- FPS</span></div>
 <div id="hotbar"></div>
 <div id="selectedName"></div>
 <a id="back" href="https://listen80.github.io/">← 返回主页</a>
@@ -117,10 +129,16 @@
       <dt>Shift</dt><dd>奔跑 / 飞行时下降</dd>
       <dt>左键</dt><dd>挖掉方块</dd>
       <dt>右键</dt><dd>放置方块</dd>
-      <dt>1 – 8</dt><dd>切换方块（滚轮也可以）</dd>
+      <dt>1 – 0</dt><dd>切换方块（滚轮也可以）</dd>
       <dt>F</dt><dd>切换飞行模式</dd>
+      <dt>空格</dt><dd>水中划水上升</dd>
       <dt>Esc</dt><dd>释放鼠标</dd>
     </dl>
+    <div class="seed-row">
+      <input id="seedInput" type="text" inputmode="text" placeholder="输入种子，同种子复现地形" />
+      <button id="seedApply" type="button">生成</button>
+      <button id="seedRoll" type="button">🎲</button>
+    </div>
     <button id="play" type="button">点击开始探索</button>
     <p class="tip">建议使用电脑键盘与鼠标游玩</p>
   </div>
