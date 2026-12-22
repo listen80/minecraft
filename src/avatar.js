@@ -37,9 +37,9 @@ function buildAvatar() {
   parts.legR.add(legMeshR, shoeR);
 
   // 躯干
-  const body = makeBox(0.5, 0.7, 0.26, AVATAR_COLORS.body);
-  body.position.y = 1.07;
-  avatar.add(body);
+  parts.body = makeBox(0.5, 0.7, 0.26, AVATAR_COLORS.body);
+  parts.body.position.y = 1.07;
+  avatar.add(parts.body);
 
   // 双臂（肩部为转轴）
   parts.armL = new THREE.Group();
@@ -53,17 +53,18 @@ function buildAvatar() {
   parts.armL.add(armMeshL);
   parts.armR.add(armMeshR);
 
-  // 头部
+  // 头部组：整体随蹲姿下沉与前倾
+  parts.head = new THREE.Group();
   const head = makeBox(0.44, 0.44, 0.44, AVATAR_COLORS.head);
   head.position.y = 1.64;
-  avatar.add(head);
+  parts.head.add(head);
 
   // 头发：头顶一层 + 后脑一块
   const hairTop = makeBox(0.46, 0.14, 0.46, AVATAR_COLORS.hair);
   hairTop.position.y = 1.86;
   const hairBack = makeBox(0.46, 0.3, 0.1, AVATAR_COLORS.hair);
   hairBack.position.set(0, 1.72, 0.2);
-  avatar.add(hairTop, hairBack);
+  parts.head.add(hairTop, hairBack);
 
   // 眼睛：正面（局部 -Z）两枚深色小方块
   const eyeMat = '#1a1a1a';
@@ -71,7 +72,8 @@ function buildAvatar() {
   eyeL.position.set(-0.11, 1.66, -0.225);
   const eyeR = makeBox(0.07, 0.08, 0.02, eyeMat);
   eyeR.position.set(0.11, 1.66, -0.225);
-  avatar.add(eyeL, eyeR);
+  parts.head.add(eyeL, eyeR);
+  avatar.add(parts.head);
 
   avatar.add(parts.legL, parts.legR, parts.armL, parts.armR);
   avatar.visible = false;
@@ -79,6 +81,7 @@ function buildAvatar() {
 }
 
 let swingPhase = 0;
+let crouch = 0;
 
 export { avatar };
 
@@ -95,13 +98,22 @@ export function updateAvatar(dt) {
   avatar.position.set(player.pos.x, player.pos.y - PLAYER.EYE_HEIGHT, player.pos.z);
   avatar.rotation.y = state.yaw;
 
+  // 蹲姿混合：平滑过渡到潜行姿态（躯干/头部/手臂下沉，身体前倾）
+  const targetCrouch = state.sneaking ? 1 : 0;
+  crouch += (targetCrouch - crouch) * Math.min(1, dt * 10);
+  parts.body.position.y = 1.07 - crouch * 0.16;
+  parts.head.position.y = -crouch * 0.18;
+  parts.armL.position.y = 1.42 - crouch * 0.14;
+  parts.armR.position.y = 1.42 - crouch * 0.14;
+  avatar.rotation.x = crouch * 0.12;
+
   const horiz = Math.hypot(player.vel.x, player.vel.z);
   const moving = horiz > 0.6 && player.onGround && !player.fly && !state.inWater;
 
   if (moving) {
     const speedRatio = Math.min(1, horiz / PLAYER.WALK_SPEED);
     swingPhase += dt * THIRD.SWING_FREQ * speedRatio;
-    const a = Math.sin(swingPhase) * THIRD.SWING_AMP;
+    const a = Math.sin(swingPhase) * THIRD.SWING_AMP * (1 - crouch * 0.35);
     // 对侧手脚同相
     parts.armL.rotation.x = a;
     parts.armR.rotation.x = -a;

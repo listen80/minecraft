@@ -88,6 +88,8 @@ export function renderCoords() {
   let text = `x ${p.x.toFixed(1)} · y ${p.y.toFixed(1)} · z ${p.z.toFixed(1)}`;
   if (player.fly) text += ' · 飞行';
   else if (state.inWater) text += ' · 水中';
+  if (state.sneaking) text += ' · 潜行';
+  else if (state.sprinting) text += ' · 奔跑';
   if (text !== lastCoordsText) {
     coordsEl.textContent = text;
     lastCoordsText = text;

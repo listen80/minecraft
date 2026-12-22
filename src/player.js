@@ -4,7 +4,7 @@
  * ============================================================ */
 
 import THREE from './three.js';
-import { SX, SY, SZ, AIR, WATER, SOLID, HALF, SHAPES, PLAYER, RAY_DIST, SEA_LEVEL, THIRD, MINE_TIME } from './config.js';
+import { SX, SY, SZ, AIR, WATER, SOLID, HALF, SHAPES, PLAYER, RAY_DIST, SEA_LEVEL, THIRD, MINE_TIME, FOV } from './config.js';
 import { getBlock, setBlock, surface, columnIndex } from './world.js';
 import { state } from './state.js';
 import { camera, highlight } from './render.js';
@@ -92,6 +92,28 @@ function supportTop() {
     }
   }
   return top;
+}
+
+// 指定水平位置脚下是否有支撑（潜行贴边防滑落用）
+function supportAt(x, z) {
+  const feet = player.pos.y - PLAYER.EYE_HEIGHT;
+  const px0 = x - PLAYER.HALF_WIDTH, px1 = x + PLAYER.HALF_WIDTH;
+  const pz0 = z - PLAYER.HALF_WIDTH, pz1 = z + PLAYER.HALF_WIDTH;
+  const minX = Math.floor(px0), maxX = Math.floor(px1);
+  const minZ = Math.floor(pz0), maxZ = Math.floor(pz1);
+  const y0 = Math.floor(feet) - 1, y1 = Math.floor(feet);
+  for (let bx = minX; bx <= maxX; bx++) {
+    for (let bz = minZ; bz <= maxZ; bz++) {
+      for (let by = y0; by <= y1; by++) {
+        const boxes = blockBoxes(getBlock(bx, by, bz), bx, by, bz);
+        if (!boxes) continue;
+        for (const b of boxes) {
+          if (px1 > b[0] && px0 < b[3] && pz1 > b[2] && pz0 < b[5] && b[4] <= feet + 0.01) return true;
+        }
+      }
+    }
+  }
+  return false;
 }
 
 // 被低矮台阶（≤0.5 格）挡住时尝试抬腿上去；1 格高墙抬不上去
@@ -185,16 +207,32 @@ export function updatePlayer(dt) {
     .addScaledVector(_right, mr);
   if (_wish.lengthSq() > 0) _wish.normalize();
 
-  const sprint = !player.fly && !state.inWater && state.keys['ShiftLeft'] && mf > 0 ? PLAYER.SPRINT_MULT : 1;
+  // 键位职责拆分：Ctrl=奔跑（仅向前），Shift=潜行（蹲，地面）；飞行下降仍由 Shift 承担
+  const ctrl = state.keys['ControlLeft'] || state.keys['ControlRight'];
+  const shift = state.keys['ShiftLeft'] || state.keys['ShiftRight'];
+  const sneak = shift && !player.fly && !state.inWater && player.onGround;
+  const sprint = ctrl && !player.fly && !state.inWater && mf > 0;
+  state.sneaking = sneak;
+  state.sprinting = sprint;
+
   const baseSpeed = player.fly ? PLAYER.FLY_SPEED : (state.inWater ? PLAYER.SWIM_SPEED : PLAYER.WALK_SPEED);
-  const speed = baseSpeed * sprint;
+  const mult = sneak ? PLAYER.SNEAK_MULT : sprint ? PLAYER.SPRINT_MULT : 1;
+  const speed = baseSpeed * mult;
+
+  // 潜行贴边防滑落：目标位置脚下无支撑则取消该水平分量
+  if (sneak && player.onGround) {
+    const nx = player.pos.x + _wish.x * speed * dt;
+    const nz = player.pos.z + _wish.z * speed * dt;
+    if (!supportAt(nx, player.pos.z)) _wish.x = 0;
+    if (!supportAt(player.pos.x, nz)) _wish.z = 0;
+  }
 
   // 记录水平速度，供摆臂等动画按步频使用
   player.vel.x = _wish.x * speed;
   player.vel.z = _wish.z * speed;
 
   if (player.fly) {
-    const vy = (state.keys['Space'] ? 1 : 0) - (state.keys['ShiftLeft'] ? 1 : 0);
+    const vy = (state.keys['Space'] ? 1 : 0) - (shift ? 1 : 0);
     player.vel.y = vy * 8;
   } else if (state.inWater) {
     // 入水：弱重力缓慢下沉，空格向上划水
@@ -244,8 +282,14 @@ export function updatePlayer(dt) {
   }
 
   camera.rotation.set(state.pitch, state.yaw, 0);
+
+  // 动态 FOV：奔跑/飞行时轻微拉大，平滑回位
+  const targetFov = FOV.BASE + (sprint ? FOV.SPRINT : 0) + (player.fly ? FOV.FLY : 0);
+  camera.fov += (targetFov - camera.fov) * Math.min(1, FOV.LERP * dt);
+  camera.updateProjectionMatrix();
+
   if (state.camMode === 'third') {
-    // 第三人称：相机绕到玩家身后，遇到实心方块则收近，避免穿进墙里
+    // 第三人称：相机绕到玩家身后，右肩过肩偏移，遇实心方块收近避免穿墙
     _back.set(-_forward.x, 0, -_forward.z);
     let dist = THIRD.DIST;
     const hit = raycastVoxel(player.pos, _back, THIRD.DIST);
@@ -257,6 +301,7 @@ export function updatePlayer(dt) {
     }
     _camPos.copy(player.pos)
       .addScaledVector(_back, dist)
+      .addScaledVector(_right, THIRD.SHOULDER)
       .addScaledVector(_up, THIRD.LIFT);
     camera.position.copy(_camPos);
   } else {

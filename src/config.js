@@ -95,6 +95,7 @@ export const PLAYER = {
   WALK_SPEED: 5.0,
   FLY_SPEED: 10,
   SPRINT_MULT: 1.55,
+  SNEAK_MULT: 0.55,
   MAX_FALL_SPEED: -55,
   STEP_LENGTH: 0.16,
   // 游泳/入水
@@ -108,9 +109,27 @@ export const PLAYER = {
 export const THIRD = {
   DIST: 3.2,        // 相机到玩家的水平距离
   LIFT: 0.6,        // 相机相对眼部抬高量
+  SHOULDER: 0.32,   // 过肩横向偏移（右肩）
   MIN_DIST: 0.4,    // 遮挡收近后的最近距离
   SWING_FREQ: 9.5,  // 摆臂摆腿频率（弧度/秒）
   SWING_AMP: 0.75   // 摆动幅度（弧度）
+};
+
+// 动态 FOV：基础视场角与姿态增量、平滑系数
+export const FOV = {
+  BASE: 72,
+  SPRINT: 6,
+  FLY: 4,
+  LERP: 8
+};
+
+// 雾：常规与水下收紧后的能见度、水染色
+export const FOG = {
+  NEAR: 46,
+  FAR: 104,
+  WATER_NEAR: 5,
+  WATER_FAR: 20,
+  WATER_COLOR: 0x2a6f9e
 };
 
 // 玩家模型配色

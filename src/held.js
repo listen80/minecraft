@@ -6,7 +6,8 @@
 import THREE from './three.js';
 import { camera, scene, atlasTexture } from './render.js';
 import { state } from './state.js';
-import { BLOCKS } from './config.js';
+import { player } from './player.js';
+import { BLOCKS, PLAYER } from './config.js';
 
 const FACES = [
   { dir: [1, 0, 0], shade: 0.82, corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
@@ -22,11 +23,14 @@ const group = new THREE.Group();
 scene.add(camera);
 camera.add(group);
 
-group.position.set(0.33, -0.27, -0.52);
-group.rotation.set(0.12, -0.4, 0);
+const BASE_POS = { x: 0.33, y: -0.27, z: -0.52 };
+const BASE_ROT = { x: 0.12, y: -0.4, z: 0 };
+group.position.set(BASE_POS.x, BASE_POS.y, BASE_POS.z);
+group.rotation.set(BASE_ROT.x, BASE_ROT.y, BASE_ROT.z);
 
 let mesh = null;
 let lastType = -1;
+let walkPhase = 0;
 
 function buildMesh(type) {
   const def = BLOCKS[type];
@@ -62,7 +66,7 @@ function buildMesh(type) {
   group.add(mesh);
 }
 
-export function updateHeld() {
+export function updateHeld(dt) {
   const third = state.camMode === 'third';
   group.visible = !third;
   if (!group.visible) { lastType = -1; return; }
@@ -70,4 +74,18 @@ export function updateHeld() {
     buildMesh(state.selected);
     lastType = state.selected;
   }
+
+  // 行走步频摆动 + 挖掘时手持方块下压敲击节奏
+  const horiz = Math.hypot(player.vel.x, player.vel.z);
+  const moving = horiz > 0.6 && !player.fly && !state.inWater;
+  if (moving) walkPhase += dt * 9 * Math.min(1, horiz / PLAYER.WALK_SPEED);
+  const bob = moving ? Math.sin(walkPhase * 2) : 0;
+  const chop = state.mining ? Math.sin(performance.now() * 0.018) * 0.18 : 0;
+
+  group.position.set(
+    BASE_POS.x + bob * 0.012,
+    BASE_POS.y + bob * 0.015 - chop * 0.06,
+    BASE_POS.z
+  );
+  group.rotation.set(BASE_ROT.x + chop * 0.35, BASE_ROT.y, BASE_ROT.z);
 }

@@ -8,7 +8,7 @@ import { state } from './state.js';
 import { player, placeBlock, resetKeys } from './player.js';
 import { selectBlock, flashName } from './ui.js';
 import { renderer, lockPointer } from './render.js';
-import { toggleMute } from './audio.js';
+import { toggleMute, startAmbient } from './audio.js';
 
 export function initInput() {
   const canvas = renderer.domElement;
@@ -16,6 +16,7 @@ export function initInput() {
   const resumeBtn = document.getElementById('resumeBtn');
 
   canvas.addEventListener('mousedown', e => {
+    startAmbient();
     if (!state.locked) return;
     if (e.button === 0) state.mining = true;
     else if (e.button === 2) placeBlock();
@@ -88,6 +89,7 @@ export function initInput() {
 
   document.addEventListener('keydown', e => {
     state.keys[e.code] = true;
+    startAmbient();
     if (e.code === 'Space') e.preventDefault();
     if (e.repeat) return;                            // 忽略按键自动重复，避免长按跳格/误切
     if (e.code === 'KeyF') {

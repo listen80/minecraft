@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>我的世界 · 网页方块沙盒</title>
 <meta name="description" content="Three.js 手写体素引擎：程序化地形、方块破坏与放置、第一人称漫游。">
+<link rel="icon" href="data:,">
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -150,15 +151,15 @@
     <dl class="keys">
       <dt>W A S D</dt><dd>前后左右移动</dd>
       <dt>鼠标</dt><dd>转动视角（点击画面锁定鼠标）</dd>
-      <dt>空格</dt><dd>跳跃 / 飞行时上升</dd>
-      <dt>Shift</dt><dd>奔跑 / 飞行时下降</dd>
+      <dt>空格</dt><dd>跳跃 / 飞行上升 / 水中划水上升</dd>
+      <dt>Shift</dt><dd>潜行（蹲：减速、贴边防滑落）/ 飞行时下降</dd>
+      <dt>Ctrl</dt><dd>奔跑（按住向前加速）</dd>
       <dt>左键（长按）</dt><dd>挖掘方块（按硬度进度）</dd>
       <dt>右键</dt><dd>放置方块</dd>
       <dt>1 – 0 / - / =</dt><dd>切换 14 格方块（末两格滚轮或点击选取）</dd>
       <dt>F</dt><dd>切换飞行模式</dd>
       <dt>V</dt><dd>切换第一 / 第三人称</dd>
       <dt>M</dt><dd>静音开关</dd>
-      <dt>空格</dt><dd>跳跃 / 水中划水上升</dd>
       <dt>Esc</dt><dd>释放鼠标</dd>
     </dl>
     <div class="seed-row">

@@ -4,7 +4,7 @@
 
 import THREE from './three.js';
 import { generateWorld } from './terrain.js';
-import { buildAllChunks, rebuildAround, renderer, scene, camera, handleResize, setSky, getRenderStats } from './render.js';
+import { buildAllChunks, rebuildAround, renderer, scene, camera, handleResize, setSky, applyFog, getRenderStats } from './render.js';
 import { initClouds, updateClouds } from './clouds.js';
 import { DAY_LENGTH, HOTBAR } from './config.js';
 import { updatePlayer, updateTarget, resetPlayer, updateMining, resetKeys } from './player.js';
@@ -73,13 +73,14 @@ function animate() {
   updateTarget();
   updateParticles(dt);
   updateClouds(dt);
-  updateHeld();
+  updateHeld(dt);
   updateCrosshair();
 
   // 昼夜循环：推进世界时间并插值天空亮度
   state.time = (state.time + dt / DAY_LENGTH) % 1;
   const dayFactor = 0.5 + 0.5 * Math.cos((state.time - 0.25) * Math.PI * 2);
   setSky(dayFactor);
+  applyFog(state.inWater);
 
   if (state.dirty) {
     rebuildAround(state.editX, state.editZ);

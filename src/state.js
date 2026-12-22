@@ -31,6 +31,9 @@ export const state = {
   seed: 1,
   // 玩家是否处于水中
   inWater: false,
+  // 当前是否潜行（蹲）/ 奔跑（由玩家逻辑每帧回写）
+  sneaking: false,
+  sprinting: false,
   // 视角模式：first 第一人称 / third 第三人称
   camMode: 'first',
   // 静音

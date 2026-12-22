@@ -4,7 +4,7 @@
  * ============================================================ */
 
 import THREE from './three.js';
-import { SX, SY, SZ, AIR, BLOCKS, CX, CZ, SKY, WATER, GLASS, OPAQUE, HALF, SHAPES, SKY_DAY, SKY_NIGHT } from './config.js';
+import { SX, SY, SZ, AIR, BLOCKS, CX, CZ, SKY, WATER, GLASS, OPAQUE, HALF, SHAPES, SKY_DAY, SKY_NIGHT, FOG } from './config.js';
 import { world, blockIndex, getBlock } from './world.js';
 import { atlasCanvas } from './atlas.js';
 import { state } from './state.js';
@@ -14,12 +14,24 @@ const dayColor = new THREE.Color(SKY_DAY);
 const nightColor = new THREE.Color(SKY_NIGHT);
 const skyColor = new THREE.Color(SKY);
 scene.background = skyColor;
-scene.fog = new THREE.Fog(SKY, 46, 104);
+scene.fog = new THREE.Fog(SKY, FOG.NEAR, FOG.FAR);
 
 // f: 0 = 夜晚，1 = 白天；按亮度插值天空与雾色
 export function setSky(f) {
   skyColor.copy(nightColor).lerp(dayColor, f);
   scene.fog.color.copy(skyColor);
+}
+
+// 水下雾：收紧能见度并染蓝；出水恢复常规雾距（颜色由 setSky 每帧回写）
+export function applyFog(underwater) {
+  if (underwater) {
+    scene.fog.near = FOG.WATER_NEAR;
+    scene.fog.far = FOG.WATER_FAR;
+    scene.fog.color.setHex(FOG.WATER_COLOR);
+  } else {
+    scene.fog.near = FOG.NEAR;
+    scene.fog.far = FOG.FAR;
+  }
 }
 
 export const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 260);
