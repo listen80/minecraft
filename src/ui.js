@@ -2,7 +2,7 @@
  * 界面：快捷栏、坐标/FPS/种子提示、方块名称浮层、种子交互
  * ============================================================ */
 
-import { BLOCKS, HOTBAR, TILE_PX, MINE_TIME } from './config.js';
+import { BLOCKS, HOTBAR, GROUPS, TILE_PX, MINE_TIME } from './config.js';
 import { atlasCanvas } from './atlas.js';
 import { state } from './state.js';
 import { player } from './player.js';
@@ -61,6 +61,76 @@ export function selectBlock(i) {
   [...hotbarEl.children].forEach((s, idx) => s.setAttribute('aria-selected', String(idx === i)));
   playSelect();
   flashName(BLOCKS[type].name);
+  renderInventory();
+}
+
+/* 背包分组面板：仅分组展示与切换，不做合成链 */
+
+const invEl = document.getElementById('inventory');
+const invTabs = invEl ? invEl.querySelector('.inv-tabs') : null;
+const invGrid = invEl ? invEl.querySelector('.inv-grid') : null;
+let activeGroup = 0;
+
+function drawSlotIcon(type, slot) {
+  const def = BLOCKS[type];
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const cx = c.getContext('2d');
+  cx.imageSmoothingEnabled = false;
+  const tx = (def.side % 4) * TILE_PX, ty = Math.floor(def.side / 4) * TILE_PX;
+  cx.drawImage(atlasCanvas, tx, ty, TILE_PX, TILE_PX, 0, 0, 16, 16);
+  slot.append(c);
+}
+
+function renderInventory() {
+  if (!invGrid) return;
+  invGrid.innerHTML = '';
+  const group = GROUPS[activeGroup];
+  for (const type of group.items) {
+    const def = BLOCKS[type];
+    if (!def) continue;
+    const slot = document.createElement('button');
+    slot.type = 'button';
+    slot.className = 'slot';
+    slot.setAttribute('aria-selected', String(type === state.selected));
+    slot.title = def.name;
+    drawSlotIcon(type, slot);
+    slot.addEventListener('click', () => selectByType(type));
+    invGrid.append(slot);
+  }
+}
+
+function renderTabs() {
+  if (!invTabs) return;
+  invTabs.innerHTML = '';
+  GROUPS.forEach((g, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = g.name;
+    b.classList.toggle('active', i === activeGroup);
+    b.addEventListener('click', () => { activeGroup = i; renderTabs(); renderInventory(); });
+    invTabs.append(b);
+  });
+}
+
+export function selectByType(type) {
+  if (!BLOCKS[type]) return;
+  state.selected = type;
+  [...hotbarEl.children].forEach((s, idx) => s.setAttribute('aria-selected', String(HOTBAR[idx] === type)));
+  playSelect();
+  flashName(BLOCKS[type].name);
+  renderInventory();
+}
+
+export function toggleInventory() {
+  state.inventoryOpen = !state.inventoryOpen;
+  if (invEl) invEl.hidden = !state.inventoryOpen;
+  if (state.inventoryOpen) { renderTabs(); renderInventory(); }
+}
+
+export function initInventory() {
+  renderTabs();
+  renderInventory();
 }
 
 // 准星命中态 + 挖掘进度条

@@ -7,11 +7,14 @@ import { generateWorld } from './terrain.js';
 import { buildAllChunks, rebuildAround, syncChunks, loadedChunkCount, renderer, scene, camera, handleResize, setSky, applyFog, getRenderStats } from './render.js';
 import { initClouds, updateClouds } from './clouds.js';
 import { DAY_LENGTH, HOTBAR, VIEW } from './config.js';
-import { player, updatePlayer, updateTarget, resetPlayer, updateMining, resetKeys } from './player.js';
+import { player, placeBlock, updatePlayer, updateTarget, resetPlayer, updateMining, resetKeys } from './player.js';
 import { initAvatar, updateAvatar } from './avatar.js';
 import { updateParticles } from './particles.js';
 import { updateHeld } from './held.js';
-import { selectBlock, renderCoords, setFps, setStats, renderDebug, setSaveTip, syncSeedLabel, initSeedUI, bindRegenerate, updateCrosshair, initSaveUI, initMenuUI, initSaveIO } from './ui.js';
+import { buildVegetation } from './vegetation.js';
+import { initMinimap, updateMinimap, redrawMinimap } from './minimap.js';
+import { initTouch } from './touch.js';
+import { selectBlock, renderCoords, setFps, setStats, renderDebug, setSaveTip, syncSeedLabel, initSeedUI, bindRegenerate, updateCrosshair, initSaveUI, initMenuUI, initSaveIO, initInventory } from './ui.js';
 import { initInput } from './input.js';
 import { state } from './state.js';
 import { randomSeed, parseSeed } from './util.js';
@@ -23,6 +26,8 @@ function regenerateWorld(seed) {
   clearSave();
   generateWorld();
   buildAllChunks();
+  buildVegetation(state.seed);
+  redrawMinimap();
   resetPlayer();
   state.target = null;
   state.dirty = false;
@@ -36,10 +41,25 @@ if (!resumed) {
   generateWorld();
 }
 buildAllChunks();
+buildVegetation(state.seed);
 initAvatar();
 initClouds();
 initInput();
+initMinimap();
+initInventory();
+initTouch(placeBlock);
 initSeedUI();
+
+// 视距滑杆：调节区块半径并立即装载/卸载对应网格
+const radiusSlider = document.getElementById('viewRadius');
+const viewLabel = document.getElementById('viewLabel');
+function applyRadius() {
+  if (!radiusSlider) return;
+  state.renderRadius = Number(radiusSlider.value);
+  if (viewLabel) viewLabel.textContent = state.renderRadius >= VIEW.MAX_RADIUS ? '全图' : '近景';
+  syncChunks(player.pos.x, player.pos.z);
+}
+if (radiusSlider) radiusSlider.addEventListener('input', applyRadius);
 bindRegenerate(regenerateWorld);
 if (resumed) {
   // 让快捷栏选中态与存档中的方块对齐
@@ -60,6 +80,8 @@ function handleImportSave(text) {
   const res = importSaveText(text);
   if (res.ok) {
     buildAllChunks();
+    buildVegetation(state.seed);
+    redrawMinimap();
     state.target = null;
     const idx = HOTBAR.indexOf(state.selected);
     selectBlock(idx >= 0 ? idx : 0);
@@ -92,6 +114,7 @@ function animate() {
   updateClouds(dt);
   updateHeld(dt);
   updateCrosshair();
+  updateMinimap(performance.now());
 
   // 昼夜循环：推进世界时间并插值天空亮度
   state.time = (state.time + dt / DAY_LENGTH) % 1;
@@ -139,4 +162,4 @@ addEventListener('blur', () => resetKeys());
 animate();
 
 // 调试 / 自动化回归探针句柄：不影响正常游玩，仅供脚本读取内部状态
-window.__mc = { state, player, getRenderStats, syncChunks, loadedChunkCount, importSaveText, exportSaveText };
+window.__mc = { state, player, scene, getRenderStats, syncChunks, loadedChunkCount, importSaveText, exportSaveText };

@@ -219,7 +219,7 @@ export function buildAllChunks() {
 // 视距同步：半径内区块缺则装载，半径外区块卸载回收网格（世界数据保留，回到视距内重建）
 export function syncChunks(px, pz) {
   const pcx = chunkOfX(px), pcz = chunkOfZ(pz);
-  const r = VIEW.CHUNK_RADIUS;
+  const r = state.renderRadius || VIEW.CHUNK_RADIUS;
   for (let cx = 0; cx < CHUNKS_X; cx++) {
     for (let cz = 0; cz < CHUNKS_Z; cz++) {
       const key = chunkKey(cx, cz);

@@ -51,6 +51,10 @@
     color: #d7ecff; white-space: pre; pointer-events: none;
   }
   #debug[hidden] { display: none; }
+  #minimap {
+    position: fixed; right: 14px; top: 84px; z-index: 6; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.25); background: rgba(6,12,18,.4);
+  }
   .save-row { display: flex; gap: 8px; margin-top: 10px; }
   .save-row button, .save-row label {
     flex: 1; padding: 10px 8px; border: 1px solid rgba(148,163,184,.3); border-radius: 11px;
@@ -80,6 +84,41 @@
   }
   .slot[aria-selected="true"] { border-color: #fff; transform: translateY(-4px); }
   .slot:hover { border-color: rgba(255, 255, 255, .6); }
+
+  /* 背包分组面板 */
+  #inventory {
+    position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%); z-index: 6;
+    background: rgba(12, 18, 24, .86); border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 12px; padding: 10px; width: min(86vw, 360px);
+  }
+  #inventory[hidden] { display: none; }
+  .inv-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .inv-tabs button {
+    flex: 1; padding: 6px 0; border-radius: 7px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.25);
+    color: #cbd5e1; font: 700 12px/1 inherit;
+  }
+  .inv-tabs button.active { background: rgba(74,222,128,.25); color: #4ade80; }
+  .inv-grid { display: grid; grid-template-columns: repeat(6, 46px); gap: 6px; justify-content: center; }
+
+  /* 触控控件（仅触屏显示） */
+  #touchUI { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+  #touchUI[hidden] { display: none; }
+  #stick {
+    position: absolute; left: 28px; bottom: 96px; width: 120px; height: 120px;
+    border-radius: 50%; background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.25); pointer-events: auto;
+  }
+  #stickKnob {
+    position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
+    margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(255,255,255,.35);
+  }
+  .t-actions { position: absolute; right: 24px; bottom: 96px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+  .t-actions button {
+    width: 62px; height: 62px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.3); background: rgba(12,18,24,.55);
+    color: #fff; font: 700 15px/1 inherit;
+  }
 
   /* 名称提示 */
   #selectedName {
@@ -140,6 +179,9 @@
     border: 1px solid rgba(74, 222, 128, .35);
   }
   .seed-row button:hover { background: rgba(74, 222, 128, .28); }
+  .view-row { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; font-size: 13px; color: #b9c6d4; }
+  .view-row input[type="range"] { flex: 1; accent-color: #4ade80; }
+  .view-row span { min-width: 44px; text-align: right; color: #4ade80; font: 700 12px/1 ui-monospace, monospace; }
   #play {
     width: 100%; padding: 13px; border: 0; border-radius: 11px; cursor: pointer;
     background: linear-gradient(135deg, #4ade80, #22c55e); color: #05230f;
@@ -157,8 +199,21 @@
 <div id="minebar" hidden><i></i></div>
 <div id="hud"><span id="coords">x 0 · y 0 · z 0</span><span id="seed">种子 -</span><span id="fps">-- FPS</span><span id="stats"></span></div>
 <div id="debug" hidden></div>
+<canvas id="minimap" width="120" height="120"></canvas>
 <div id="hotbar"></div>
+<div id="inventory" hidden>
+  <div class="inv-tabs"></div>
+  <div class="inv-grid"></div>
+</div>
 <div id="selectedName"></div>
+<div id="touchUI" hidden>
+  <div id="stick"><div id="stickKnob"></div></div>
+  <div class="t-actions">
+    <button id="tJump" type="button" data-touch>跳</button>
+    <button id="tMine" type="button" data-touch>挖</button>
+    <button id="tPlace" type="button" data-touch>放</button>
+  </div>
+</div>
 <button id="menuBtn" type="button">☰ 菜单</button>
 <a id="back" href="https://listen80.github.io/">← 返回主页</a>
 
@@ -185,6 +240,11 @@
       <input id="seedInput" type="text" inputmode="text" placeholder="输入种子，同种子复现地形" />
       <button id="seedApply" type="button">生成</button>
       <button id="seedRoll" type="button">🎲</button>
+    </div>
+    <div class="view-row">
+      <label for="viewRadius">视距</label>
+      <input id="viewRadius" type="range" min="1" max="2" step="1" value="2" />
+      <span id="viewLabel">全图</span>
     </div>
     <button id="play" type="button">点击开始探索</button>
     <button id="resumeBtn" type="button" hidden>返回游戏</button>

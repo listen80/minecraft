@@ -199,8 +199,11 @@ export function updatePlayer(dt) {
   _forward.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
   _right.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
 
-  const mf = (state.keys['KeyW'] ? 1 : 0) - (state.keys['KeyS'] ? 1 : 0);
-  const mr = (state.keys['KeyD'] ? 1 : 0) - (state.keys['KeyA'] ? 1 : 0);
+  // 键鼠按键 + 触控摇杆向量（触屏摇杆经 state.touch 写入）
+  let mf = (state.keys['KeyW'] ? 1 : 0) - (state.keys['KeyS'] ? 1 : 0) + state.touch.forward;
+  let mr = (state.keys['KeyD'] ? 1 : 0) - (state.keys['KeyA'] ? 1 : 0) + state.touch.right;
+  mf = Math.max(-1, Math.min(1, mf));
+  mr = Math.max(-1, Math.min(1, mr));
 
   _wish.set(0, 0, 0)
     .addScaledVector(_forward, mf)

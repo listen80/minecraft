@@ -60,6 +60,13 @@ export const SHAPES = {
 
 export const HOTBAR = [1, 2, 3, 4, 5, 6, 7, 8, BRICK, GLASS, COAL, IRON, SLAB, STAIR];
 
+// 背包分组（仅展示与切换，不含合成链）
+export const GROUPS = [
+  { name: '自然', items: [1, 2, 3, 4, 5, 7, 8, SNOW] },
+  { name: '建造', items: [6, BRICK, GLASS, SLAB, STAIR] },
+  { name: '材料', items: [COAL, IRON] }
+];
+
 // 挖掘硬度（秒）：数值越大越难挖
 export const MINE_TIME = {
   1: 0.5, 2: 0.5, 3: 1.2, 4: 1.0, 5: 0.9, 6: 0.7, 7: 0.3, 8: 0.6,
@@ -88,8 +95,19 @@ export const CZ = 14;
 // 视距（按区块半径）：以玩家所在区块为中心，半径内保留网格，超出则卸载回收；
 // 当前固定世界 4×4 区块，半径 2 覆盖全图，机制为后续扩规模预留
 export const VIEW = {
-  CHUNK_RADIUS: 2,
-  SYNC_INTERVAL: 1   // 区块装载/卸载检查间隔（秒）
+  CHUNK_RADIUS: 2,       // 默认半径（运行时可由菜单滑杆改到 state.renderRadius）
+  MIN_RADIUS: 1,
+  MAX_RADIUS: 2,
+  SYNC_INTERVAL: 1       // 区块装载/卸载检查间隔（秒）
+};
+
+// 低矮植被：实例化草簇 / 花的数量上限与尺寸
+export const VEGETATION = {
+  MAX: 380,
+  PLANE_W: 0.5,
+  PLANE_H: 0.72,
+  GRASS: [0x4f9e3a, 0x67b84a, 0x3f8630],
+  FLOWER: [0xe85d5d, 0xf2c14e, 0xf3f0e6, 0xb678e0]
 };
 
 // 玩家物理常量

@@ -156,7 +156,12 @@ async function main() {
         pending.get(msg.id)(msg);
         pending.delete(msg.id);
       } else if (msg.method === 'Runtime.exceptionThrown') {
-        exceptions.push(msg.params.exceptionDetails);
+        const d = msg.params.exceptionDetails;
+        const ex = d.exception || {};
+        const frames = (d.stackTrace && d.stackTrace.callFrames || [])
+          .map((f) => `${f.url}:${f.lineNumber}:${f.functionName || '<anonymous>'}`)
+          .join(' <- ');
+        exceptions.push(`${ex.description || ex.value || d.text || 'Uncaught'}${frames ? ' @ ' + frames : ''}`);
       } else if (msg.method === 'Console.messageAdded') {
         const m = msg.params.message;
         if (m.type === 'error') consoleErrors.push(m.text);
@@ -214,6 +219,23 @@ async function main() {
     })()`);
     const rt = JSON.parse(roundTrip);
     check('存档 JSON 往返一致', rt.ok === true, `${rt.len} 字符`);
+
+    // P8：小地图 / 背包面板 / 触控控件
+    check('小地图画布已挂载', await evalExpr('!!document.getElementById("minimap")'));
+    check('背包面板初始收起', await evalExpr('document.getElementById("inventory").hidden') === true);
+    const touchDiag = await evalExpr(`JSON.stringify({ maxTouch: navigator.maxTouchPoints, coarse: matchMedia('(pointer: coarse)').matches, hidden: document.getElementById('touchUI').hidden })`);
+    check('触屏控件首次触摸前隐藏', await evalExpr('document.getElementById("touchUI").hidden') === true, touchDiag);
+    check('植被实例网格已生成', await evalExpr(`__mc.scene.children.some(o => o.isInstancedMesh && o.count > 0)`) === true);
+
+    // 视距滑杆：切近景区块收缩，切回全图回载
+    await evalExpr('const s=document.getElementById("viewRadius"); s.value=1; s.dispatchEvent(new Event("input"));');
+    await sleep(150);
+    const chunksNear = await evalExpr('__mc.loadedChunkCount()');
+    check('视距滑杆切近景后区块收缩', chunksNear <= 9, `${chunksNear} 块`);
+    const rebuildDiag = await evalExpr(`(() => { try { const s=document.getElementById("viewRadius"); s.value=2; s.dispatchEvent(new Event("input")); return 'ok'; } catch(e) { return e.name + ': ' + e.message + ' || ' + (e.stack||'').split('\\n').slice(0,3).join(' / '); } })()`);
+    await sleep(150);
+    const chunksFull = await evalExpr('__mc.loadedChunkCount()');
+    check('视距滑杆切回全图区块回载', chunksFull === 16, `${chunksFull} 块 · ${rebuildDiag}`);
 
     await sleep(300);
     check('无未捕获异常', exceptions.length === 0, exceptions.map((e) => e.text || e.description).join(' | '));

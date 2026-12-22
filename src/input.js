@@ -6,7 +6,7 @@
 import { HOTBAR, LOOK_SPEED, PLAYER } from './config.js';
 import { state } from './state.js';
 import { player, placeBlock, resetKeys } from './player.js';
-import { selectBlock, flashName, toggleDebugPanel } from './ui.js';
+import { selectBlock, flashName, toggleDebugPanel, toggleInventory } from './ui.js';
 import { renderer, lockPointer } from './render.js';
 import { toggleMute, startAmbient } from './audio.js';
 
@@ -109,6 +109,9 @@ export function initInput() {
       e.preventDefault();                            // 拦截浏览器开发者工具默认快捷键
       const on = toggleDebugPanel();
       flashName(on ? '调试面板：开' : '调试面板：关');
+    }
+    if (e.code === 'KeyB') {
+      toggleInventory();
     }
     if (/^Digit[1-9]$/.test(e.code)) selectBlock(Number(e.code.slice(5)) - 1);
     else if (e.code === 'Digit0') selectBlock(9);

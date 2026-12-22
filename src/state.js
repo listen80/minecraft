@@ -48,5 +48,11 @@ export const state = {
   // F3 调试面板开关
   debug: false,
   // 本地存储已满/不可用：保存失败时置位，UI 给出提示
-  saveFull: false
+  saveFull: false,
+  // 视距区块半径（菜单滑杆可调）
+  renderRadius: 2,
+  // 背包分组面板开关
+  inventoryOpen: false,
+  // 触控输入向量（摇杆）：forward/right ∈ [-1,1]
+  touch: { forward: 0, right: 0, active: false }
 };
