@@ -173,7 +173,6 @@ export function syncSeedLabel() {
   const input = document.getElementById('seedInput');
   if (input && document.activeElement !== input) input.value = state.seed;
 }
-// initSeedUI 内部会调用 syncSeedLabel，探针无 seedEl 时已兜底
 
 function applySeed(value) {
   state.seed = parseSeed(value);
