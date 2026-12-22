@@ -140,12 +140,15 @@ export function initMenuUI() {
   function openMenu() {
     if (document.exitPointerLock) document.exitPointerLock();
     state.locked = false;
+    state.unlocked = false;
     if (overlay) overlay.hidden = false;
     if (resumeBtn) resumeBtn.hidden = !state.started;
     syncSeedLabel();
   }
 
   function closeMenu() {
+    state.entered = true;
+    state.unlocked = false;
     if (overlay) overlay.hidden = true;
     if (resumeBtn) resumeBtn.hidden = true;
     lockPointer();

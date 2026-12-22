@@ -11,8 +11,12 @@ export const state = {
   pitch: -0.12,
   // 指针是否锁定
   locked: false,
+  // 是否已离开开始面板进入世界（决定遮罩是否还应显示）
+  entered: false,
   // 是否已开始过游戏（决定菜单是否显示「返回游戏」）
   started: false,
+  // 指针锁定未成功，以未锁定兜底模式进入（鼠标视角不可用，仍可走动）
+  unlocked: false,
   // 浏览器是否支持指针锁定（不支持时做兜底，不抛错）
   pointerLockSupported: true,
   // 射线当前命中的方块（{ x, y, z, normal } 或 null）

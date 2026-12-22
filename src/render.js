@@ -246,18 +246,21 @@ export function getRenderStats() {
 }
 
 // 请求指针锁定；部分浏览器不支持或会异步拒绝，统一兜底，不抛未捕获异常
+// 返回是否找到了锁定方法（真正成功与否由 pointerlockchange 回报）
 export function lockPointer() {
   const el = renderer.domElement;
   const req = el.requestPointerLock || el.webkitRequestPointerLock;
   if (typeof req !== 'function') {
     state.pointerLockSupported = false;
-    return;
+    return false;
   }
+  state.pointerLockSupported = true;
   try {
     const ret = req.call(el);
     // 新版浏览器返回 Promise；拒绝时吞掉，避免未捕获的 Promise 报错
     if (ret && typeof ret.catch === 'function') ret.catch(() => {});
-  } catch (_) { /* 同步抛错忽略，保持未锁定兜底 */ }
+  } catch (_) { state.pointerLockSupported = false; return false; }
+  return true;
 }
 
 // 窗口缩放时更新相机与渲染器尺寸
