@@ -7,7 +7,7 @@ import THREE from './three.js';
 import { camera, scene, atlasTexture } from './render.js';
 import { state } from './state.js';
 import { player } from './player.js';
-import { BLOCKS, PLAYER } from './config.js';
+import { BLOCKS, PLAYER, HELD } from './config.js';
 
 const FACES = [
   { dir: [1, 0, 0], shade: 0.82, corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
@@ -18,13 +18,13 @@ const FACES = [
   { dir: [0, 0, 1], shade: 0.9, corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] }
 ];
 
-const S = 0.34;
+const S = HELD.SIZE;
 const group = new THREE.Group();
 scene.add(camera);
 camera.add(group);
 
-const BASE_POS = { x: 0.33, y: -0.27, z: -0.52 };
-const BASE_ROT = { x: 0.12, y: -0.4, z: 0 };
+const BASE_POS = HELD.BASE_POS;
+const BASE_ROT = HELD.BASE_ROT;
 group.position.set(BASE_POS.x, BASE_POS.y, BASE_POS.z);
 group.rotation.set(BASE_ROT.x, BASE_ROT.y, BASE_ROT.z);
 
@@ -77,15 +77,15 @@ export function updateHeld(dt) {
 
   // 行走步频摆动 + 挖掘时手持方块下压敲击节奏
   const horiz = Math.hypot(player.vel.x, player.vel.z);
-  const moving = horiz > 0.6 && !player.fly && !state.inWater;
-  if (moving) walkPhase += dt * 9 * Math.min(1, horiz / PLAYER.WALK_SPEED);
+  const moving = horiz > HELD.MOVE_MIN && !player.fly && !state.inWater;
+  if (moving) walkPhase += dt * HELD.WALK_FREQ * Math.min(1, horiz / PLAYER.WALK_SPEED);
   const bob = moving ? Math.sin(walkPhase * 2) : 0;
-  const chop = state.mining ? Math.sin(performance.now() * 0.018) * 0.18 : 0;
+  const chop = state.mining ? Math.sin(performance.now() * HELD.CHOP_FREQ) * HELD.CHOP_AMP : 0;
 
   group.position.set(
-    BASE_POS.x + bob * 0.012,
-    BASE_POS.y + bob * 0.015 - chop * 0.06,
+    BASE_POS.x + bob * HELD.BOB_X,
+    BASE_POS.y + bob * HELD.BOB_Y - chop * HELD.CHOP_LIFT,
     BASE_POS.z
   );
-  group.rotation.set(BASE_ROT.x + chop * 0.35, BASE_ROT.y, BASE_ROT.z);
+  group.rotation.set(BASE_ROT.x + chop * HELD.CHOP_ROT, BASE_ROT.y, BASE_ROT.z);
 }

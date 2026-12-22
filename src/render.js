@@ -4,8 +4,8 @@
  * ============================================================ */
 
 import THREE from './three.js';
-import { SX, SY, SZ, AIR, BLOCKS, CX, CZ, SKY, WATER, GLASS, OPAQUE, HALF, SHAPES, SKY_DAY, SKY_NIGHT, FOG } from './config.js';
-import { world, blockIndex, getBlock } from './world.js';
+import { SX, SY, SZ, AIR, BLOCKS, SKY, WATER, GLASS, OPAQUE, HALF, SHAPES, SKY_DAY, SKY_NIGHT, FOG, FOV, VIEW } from './config.js';
+import { world, blockIndex, getBlock, chunkKey, chunkBounds, chunkOfX, chunkOfZ, CHUNKS_X, CHUNKS_Z } from './world.js';
 import { atlasCanvas } from './atlas.js';
 import { state } from './state.js';
 
@@ -34,7 +34,7 @@ export function applyFog(underwater) {
   }
 }
 
-export const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 260);
+export const camera = new THREE.PerspectiveCamera(FOV.BASE, innerWidth / innerHeight, 0.05, 260);
 camera.rotation.order = 'YXZ';
 
 export const renderer = new THREE.WebGLRenderer({
@@ -76,7 +76,6 @@ const FACES = [
   { dir: [0, 0, 1], shade: 0.9, corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] }
 ];
 
-const CHUNKS_X = Math.ceil(SX / CX), CHUNKS_Z = Math.ceil(SZ / CZ);
 // "cx,cz" -> { opaque: Mesh|null, transparent: Mesh|null }
 const chunkMeshes = new Map();
 
@@ -171,9 +170,17 @@ function makeMesh(positions, uvs, colors, indices, material, transparent) {
   return mesh;
 }
 
+function disposeChunk(key) {
+  const old = chunkMeshes.get(key);
+  if (!old) return;
+  for (const m of [old.opaque, old.transparent]) {
+    if (m) { scene.remove(m); m.geometry.dispose(); }
+  }
+  chunkMeshes.delete(key);
+}
+
 function buildChunk(cx, cz) {
-  const x0 = cx * CX, x1 = Math.min(SX, x0 + CX);
-  const z0 = cz * CZ, z1 = Math.min(SZ, z0 + CZ);
+  const [x0, z0, x1, z1] = chunkBounds(cx, cz);
 
   const o = { pos: [], uv: [], col: [], idx: [] };
   const t = { pos: [], uv: [], col: [], idx: [] };
@@ -193,14 +200,8 @@ function buildChunk(cx, cz) {
     }
   }
 
-  const key = cx + ',' + cz;
-  const old = chunkMeshes.get(key);
-  if (old) {
-    for (const m of [old.opaque, old.transparent]) {
-      if (m) { scene.remove(m); m.geometry.dispose(); }
-    }
-    chunkMeshes.delete(key);
-  }
+  const key = chunkKey(cx, cz);
+  disposeChunk(key);
 
   const opaque = makeMesh(o.pos, o.uv, o.col, o.idx, opaqueMaterial, false);
   const transparent = makeMesh(t.pos, t.uv, t.col, t.idx, transparentMaterial, true);
@@ -215,12 +216,33 @@ export function buildAllChunks() {
   }
 }
 
+// 视距同步：半径内区块缺则装载，半径外区块卸载回收网格（世界数据保留，回到视距内重建）
+export function syncChunks(px, pz) {
+  const pcx = chunkOfX(px), pcz = chunkOfZ(pz);
+  const r = VIEW.CHUNK_RADIUS;
+  for (let cx = 0; cx < CHUNKS_X; cx++) {
+    for (let cz = 0; cz < CHUNKS_Z; cz++) {
+      const key = chunkKey(cx, cz);
+      const inside = Math.abs(cx - pcx) <= r && Math.abs(cz - pcz) <= r;
+      if (inside) {
+        if (!chunkMeshes.has(key)) buildChunk(cx, cz);
+      } else if (chunkMeshes.has(key)) {
+        disposeChunk(key);
+      }
+    }
+  }
+}
+
+// 当前已装载的区块网格数（不含透明/实心拆分）
+export function loadedChunkCount() {
+  return chunkMeshes.size;
+}
+
 // 编辑点所在块必须重建；仅当贴在某侧边界时，才需顺带重建该方向邻块
 // （贴边方块朝邻块一侧的外露面，几何数据落在邻块网格里）
 export function rebuildAround(x, z) {
-  const cx = Math.floor(x / CX), cz = Math.floor(z / CZ);
-  const x0 = cx * CX, z0 = cz * CZ;
-  const x1 = Math.min(SX, x0 + CX), z1 = Math.min(SZ, z0 + CZ);
+  const cx = chunkOfX(x), cz = chunkOfZ(z);
+  const [x0, z0, x1, z1] = chunkBounds(cx, cz);
   for (let dx = -1; dx <= 1; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
       if (dx < 0 && x !== x0) continue;
@@ -251,6 +273,7 @@ export function getRenderStats() {
   return {
     blocks,
     meshes,
+    chunks: chunkMeshes.size,
     calls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
     geometries: renderer.info.memory.geometries

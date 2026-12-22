@@ -42,6 +42,23 @@
     color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .75);
     pointer-events: none;
   }
+  /* F3 调试面板 */
+  #debug {
+    position: fixed; left: 14px; top: 108px; z-index: 6;
+    padding: 8px 10px; border-radius: 9px;
+    background: rgba(6, 12, 18, .62); border: 1px solid rgba(255,255,255,.14);
+    font: 11px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #d7ecff; white-space: pre; pointer-events: none;
+  }
+  #debug[hidden] { display: none; }
+  .save-row { display: flex; gap: 8px; margin-top: 10px; }
+  .save-row button, .save-row label {
+    flex: 1; padding: 10px 8px; border: 1px solid rgba(148,163,184,.3); border-radius: 11px;
+    background: rgba(148,163,184,.16); color: #cbd5e1; cursor: pointer;
+    font: 700 13px/1 inherit; text-align: center;
+  }
+  .save-row button:hover, .save-row label:hover { background: rgba(148,163,184,.28); }
+  #saveTip { margin: 8px 0 0; font-size: 12px; color: #fbbf24; text-align: center; }
 
   /* 方块栏 */
   #hotbar {
@@ -139,6 +156,7 @@
 <div id="crosshair"></div>
 <div id="minebar" hidden><i></i></div>
 <div id="hud"><span id="coords">x 0 · y 0 · z 0</span><span id="seed">种子 -</span><span id="fps">-- FPS</span><span id="stats"></span></div>
+<div id="debug" hidden></div>
 <div id="hotbar"></div>
 <div id="selectedName"></div>
 <button id="menuBtn" type="button">☰ 菜单</button>
@@ -160,6 +178,7 @@
       <dt>F</dt><dd>切换飞行模式</dd>
       <dt>V</dt><dd>切换第一 / 第三人称</dd>
       <dt>M</dt><dd>静音开关</dd>
+      <dt>F3</dt><dd>调试面板（坐标 / 朝向 / 区块 / 群系 / 选中块）</dd>
       <dt>Esc</dt><dd>释放鼠标</dd>
     </dl>
     <div class="seed-row">
@@ -170,6 +189,12 @@
     <button id="play" type="button">点击开始探索</button>
     <button id="resumeBtn" type="button" hidden>返回游戏</button>
     <button id="newGame" type="button" style="margin-top:10px;background:rgba(148,163,184,.16);color:#cbd5e1;border:1px solid rgba(148,163,184,.3);padding:11px;border:0;border-radius:11px;cursor:pointer;font:700 13px/1 inherit;">新建世界（清除存档）</button>
+    <div class="save-row">
+      <button id="exportSave" type="button">导出存档</button>
+      <label for="importSave">导入存档</label>
+      <input id="importSave" type="file" accept="application/json,.json" hidden>
+    </div>
+    <p id="saveTip" hidden></p>
     <p id="lockWarn" hidden class="lock-warn">当前浏览器不支持鼠标锁定，鼠标视角将无法使用，建议改用 Chrome / Edge 游玩</p>
     <p class="tip">建议使用电脑键盘与鼠标游玩 · 进度自动保存在本地</p>
   </div>

@@ -44,5 +44,9 @@ export const state = {
   mineProgress: 0,
   targetType: 0,
   // 世界时间（昼夜循环，0..1）
-  time: 0.25
+  time: 0.25,
+  // F3 调试面板开关
+  debug: false,
+  // 本地存储已满/不可用：保存失败时置位，UI 给出提示
+  saveFull: false
 };

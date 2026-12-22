@@ -85,6 +85,13 @@ export const TILE_PX = 16;
 export const CX = 14;
 export const CZ = 14;
 
+// 视距（按区块半径）：以玩家所在区块为中心，半径内保留网格，超出则卸载回收；
+// 当前固定世界 4×4 区块，半径 2 覆盖全图，机制为后续扩规模预留
+export const VIEW = {
+  CHUNK_RADIUS: 2,
+  SYNC_INTERVAL: 1   // 区块装载/卸载检查间隔（秒）
+};
+
 // 玩家物理常量
 export const PLAYER = {
   EYE_HEIGHT: 1.62,
@@ -102,7 +109,11 @@ export const PLAYER = {
   SWIM_SPEED: 3.2,
   SWIM_GRAVITY: 9,
   SWIM_RISE: 5.6,
-  MAX_SINK_SPEED: -3.2
+  MAX_SINK_SPEED: -3.2,
+  FLY_RISE: 8,      // 飞行上升/下降速度
+  PITCH_LIMIT: 1.54, // 俯仰角限位（弧度）
+  EDGE_MARGIN: 0.3, // 世界边界内缩余量
+  FALL_RESET: -8    // 低于该高度判定掉出世界并重生
 };
 
 // 第三人称视角参数
@@ -144,6 +155,32 @@ export const AVATAR_COLORS = {
 
 // 挖放粒子参数
 export const PARTICLE = { MAX: 120, LIFE: 0.7, GRAVITY: 10, SIZE: 0.09 };
+
+// 手持方块：模型尺寸、基准位姿、行走摆动与挖掘敲击节奏
+export const HELD = {
+  SIZE: 0.34,
+  BASE_POS: { x: 0.33, y: -0.27, z: -0.52 },
+  BASE_ROT: { x: 0.12, y: -0.4, z: 0 },
+  MOVE_MIN: 0.6,        // 水平速度超过该值才算行走
+  WALK_FREQ: 9,         // 步频摆动角频率
+  BOB_X: 0.012,
+  BOB_Y: 0.015,
+  CHOP_FREQ: 0.018,     // 挖掘敲击正弦频率（performance.now 归一）
+  CHOP_AMP: 0.18,
+  CHOP_LIFT: 0.06,
+  CHOP_ROT: 0.35
+};
+
+// 第三人称模型姿态：蹲姿过渡与回正参数
+export const AVATAR = {
+  MOVE_MIN: 0.6,
+  CROUCH_LERP: 10,      // 蹲姿混合平滑系数（/秒）
+  CROUCH_BODY: 0.16,
+  CROUCH_HEAD: 0.18,
+  CROUCH_ARM: 0.14,
+  CROUCH_TILT: 0.12,
+  RESTORE: 0.8          // 静止时四肢姿态每帧回正系数
+};
 
 // 昼夜循环：一昼夜时长（秒）
 export const DAY_LENGTH = 120;

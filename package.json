@@ -1,0 +1,11 @@
+{
+  "name": "minecraft-web-voxel",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Three.js 手写体素沙盒：程序化地形、挖放方块、第三人称漫游",
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/syntax-check.mjs",
+    "regression": "node scripts/regression.cjs"
+  }
+}

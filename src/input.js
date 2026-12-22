@@ -3,10 +3,10 @@
  * 只负责采集输入并转发到玩家逻辑 / 界面逻辑
  * ============================================================ */
 
-import { HOTBAR, LOOK_SPEED } from './config.js';
+import { HOTBAR, LOOK_SPEED, PLAYER } from './config.js';
 import { state } from './state.js';
 import { player, placeBlock, resetKeys } from './player.js';
-import { selectBlock, flashName } from './ui.js';
+import { selectBlock, flashName, toggleDebugPanel } from './ui.js';
 import { renderer, lockPointer } from './render.js';
 import { toggleMute, startAmbient } from './audio.js';
 
@@ -84,7 +84,7 @@ export function initInput() {
     const my = e.movementY || 0;
     state.yaw -= mx * LOOK_SPEED;
     state.pitch -= my * LOOK_SPEED;
-    state.pitch = Math.max(-1.54, Math.min(1.54, state.pitch));
+    state.pitch = Math.max(-PLAYER.PITCH_LIMIT, Math.min(PLAYER.PITCH_LIMIT, state.pitch));
   });
 
   document.addEventListener('keydown', e => {
@@ -104,6 +104,11 @@ export function initInput() {
     if (e.code === 'KeyM') {
       const muted = toggleMute();
       flashName(muted ? '音效：静音' : '音效：开启');
+    }
+    if (e.code === 'F3') {
+      e.preventDefault();                            // 拦截浏览器开发者工具默认快捷键
+      const on = toggleDebugPanel();
+      flashName(on ? '调试面板：开' : '调试面板：关');
     }
     if (/^Digit[1-9]$/.test(e.code)) selectBlock(Number(e.code.slice(5)) - 1);
     else if (e.code === 'Digit0') selectBlock(9);

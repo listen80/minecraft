@@ -8,8 +8,9 @@ import { state } from './state.js';
 import { player } from './player.js';
 import { parseSeed, randomSeed } from './util.js';
 import { playSelect } from './audio.js';
-import { hasSave } from './storage.js';
+import { hasSave, exportSaveText } from './storage.js';
 import { lockPointer } from './render.js';
+import { getBiome, chunkOfX, chunkOfZ } from './world.js';
 
 const hotbarEl = document.getElementById('hotbar');
 const nameEl = document.getElementById('selectedName');
@@ -20,6 +21,10 @@ const seedEl = document.getElementById('seed');
 const crossEl = document.getElementById('crosshair');
 const minebarEl = document.getElementById('minebar');
 const mineFill = minebarEl ? minebarEl.querySelector('i') : null;
+const debugEl = document.getElementById('debug');
+const saveTipEl = document.getElementById('saveTip');
+
+const BIOME_NAME = ['', '草地', '沙漠', '雪地', '水域'];
 
 let nameTimer = 0;
 let lastCoordsText = '';
@@ -96,6 +101,57 @@ export function renderCoords() {
   }
 }
 
+// 朝向 → 中文方位（南北 + 东西组合）
+function compass(yaw) {
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const ew = fx > 0 ? '东' : fx < 0 ? '西' : '';
+  const ns = fz > 0 ? '南' : fz < 0 ? '北' : '';
+  return ns + ew || '—';
+}
+
+// F3 调试面板：坐标 / 朝向 / 区块 / 群系 / 选中块 / 渲染统计
+let lastStats = {};
+export function renderDebug(stats) {
+  if (!debugEl) return;
+  if (stats) lastStats = stats;
+  if (!state.debug) { debugEl.hidden = true; return; }
+  const p = player.pos;
+  const bx = Math.floor(p.x), by = Math.floor(p.y), bz = Math.floor(p.z);
+  const yawDeg = ((state.yaw * 180 / Math.PI) % 360 + 360) % 360;
+  const pitchDeg = state.pitch * 180 / Math.PI;
+  let target = '—';
+  if (state.target) {
+    const def = BLOCKS[state.targetType];
+    target = `${def ? def.name : state.targetType} (${state.target.x},${state.target.y},${state.target.z})`;
+  }
+  const s = stats || lastStats;
+  const lines = [
+    `XYZ: ${p.x.toFixed(1)} / ${p.y.toFixed(1)} / ${p.z.toFixed(1)}  (${bx}, ${by}, ${bz})`,
+    `朝向: ${yawDeg.toFixed(0)}° 俯仰 ${pitchDeg.toFixed(0)}°  ${compass(state.yaw)}`,
+    `区块: ${chunkOfX(p.x)},${chunkOfZ(p.z)} · 已装载 ${s.chunks ?? '—'}`,
+    `群系: ${BIOME_NAME[getBiome(bx, bz)]}`,
+    `目标: ${target}`,
+    `方块 ${s.blocks ?? '—'} · 网格 ${s.meshes ?? '—'} · 调用 ${s.calls ?? '—'} · ${(s.triangles / 1000 || 0).toFixed(1)}k 三角 · ${s.geometries ?? '—'} 几何`
+  ];
+  debugEl.textContent = lines.join('\n');
+  debugEl.hidden = false;
+}
+
+// F3 开关：切换后立即刷新面板，不必等待下一个统计节拍
+export function toggleDebugPanel() {
+  state.debug = !state.debug;
+  renderDebug(lastStats);
+  return state.debug;
+}
+
+// 存档提示条（导出/导入结果、存储满提示）
+export function setSaveTip(msg) {
+  if (!saveTipEl) return;
+  if (!msg) { saveTipEl.hidden = true; saveTipEl.textContent = ''; return; }
+  saveTipEl.textContent = msg;
+  saveTipEl.hidden = false;
+}
+
 export function setFps(text) {
   if (fpsEl) fpsEl.textContent = text;
 }
@@ -131,6 +187,40 @@ export function initSaveUI(onNewGame) {
   const newBtn = document.getElementById('newGame');
   if (play && hasSave()) play.textContent = '继续世界';
   if (newBtn) newBtn.addEventListener('click', onNewGame);
+}
+
+// 存档导出 / 导入：导出下载 JSON；导入走文件读取，校验回调由入口注入
+export function initSaveIO(onImport) {
+  const exp = document.getElementById('exportSave');
+  const imp = document.getElementById('importSave');
+
+  if (exp) exp.addEventListener('click', () => {
+    const text = exportSaveText();
+    if (!text) { setSaveTip('导出失败：世界数据无法序列化'); return; }
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `minecraft-save-${state.seed}.json`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setSaveTip('存档已导出为 JSON 文件');
+  });
+
+  if (imp) imp.addEventListener('change', () => {
+    const file = imp.files && imp.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = onImport ? onImport(String(reader.result || '')) : { ok: false, msg: '导入未就绪' };
+      setSaveTip(res.ok ? res.msg : '导入失败：' + res.msg);
+    };
+    reader.onerror = () => setSaveTip('读取文件失败');
+    reader.readAsText(file);
+    imp.value = '';
+  });
 }
 
 // 游戏内菜单：按钮唤出/收起遮罩；打开时退出指针锁定，收起时重新锁定

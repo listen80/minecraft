@@ -7,7 +7,7 @@ import THREE from './three.js';
 import { scene } from './render.js';
 import { state } from './state.js';
 import { player } from './player.js';
-import { PLAYER, THIRD, AVATAR_COLORS } from './config.js';
+import { PLAYER, THIRD, AVATAR_COLORS, AVATAR } from './config.js';
 
 const avatar = new THREE.Group();
 const parts = {};
@@ -100,15 +100,15 @@ export function updateAvatar(dt) {
 
   // 蹲姿混合：平滑过渡到潜行姿态（躯干/头部/手臂下沉，身体前倾）
   const targetCrouch = state.sneaking ? 1 : 0;
-  crouch += (targetCrouch - crouch) * Math.min(1, dt * 10);
-  parts.body.position.y = 1.07 - crouch * 0.16;
-  parts.head.position.y = -crouch * 0.18;
-  parts.armL.position.y = 1.42 - crouch * 0.14;
-  parts.armR.position.y = 1.42 - crouch * 0.14;
-  avatar.rotation.x = crouch * 0.12;
+  crouch += (targetCrouch - crouch) * Math.min(1, dt * AVATAR.CROUCH_LERP);
+  parts.body.position.y = 1.07 - crouch * AVATAR.CROUCH_BODY;
+  parts.head.position.y = -crouch * AVATAR.CROUCH_HEAD;
+  parts.armL.position.y = 1.42 - crouch * AVATAR.CROUCH_ARM;
+  parts.armR.position.y = 1.42 - crouch * AVATAR.CROUCH_ARM;
+  avatar.rotation.x = crouch * AVATAR.CROUCH_TILT;
 
   const horiz = Math.hypot(player.vel.x, player.vel.z);
-  const moving = horiz > 0.6 && player.onGround && !player.fly && !state.inWater;
+  const moving = horiz > AVATAR.MOVE_MIN && player.onGround && !player.fly && !state.inWater;
 
   if (moving) {
     const speedRatio = Math.min(1, horiz / PLAYER.WALK_SPEED);
@@ -122,7 +122,7 @@ export function updateAvatar(dt) {
   } else {
     // 静止/飞行/游泳时四肢缓慢回正
     for (const p of [parts.armL, parts.armR, parts.legL, parts.legR]) {
-      p.rotation.x *= 0.8;
+      p.rotation.x *= AVATAR.RESTORE;
     }
   }
 }

@@ -4,18 +4,18 @@
 
 import THREE from './three.js';
 import { generateWorld } from './terrain.js';
-import { buildAllChunks, rebuildAround, renderer, scene, camera, handleResize, setSky, applyFog, getRenderStats } from './render.js';
+import { buildAllChunks, rebuildAround, syncChunks, loadedChunkCount, renderer, scene, camera, handleResize, setSky, applyFog, getRenderStats } from './render.js';
 import { initClouds, updateClouds } from './clouds.js';
-import { DAY_LENGTH, HOTBAR } from './config.js';
-import { updatePlayer, updateTarget, resetPlayer, updateMining, resetKeys } from './player.js';
+import { DAY_LENGTH, HOTBAR, VIEW } from './config.js';
+import { player, updatePlayer, updateTarget, resetPlayer, updateMining, resetKeys } from './player.js';
 import { initAvatar, updateAvatar } from './avatar.js';
 import { updateParticles } from './particles.js';
 import { updateHeld } from './held.js';
-import { selectBlock, renderCoords, setFps, setStats, initSeedUI, bindRegenerate, updateCrosshair, initSaveUI, initMenuUI } from './ui.js';
+import { selectBlock, renderCoords, setFps, setStats, renderDebug, setSaveTip, syncSeedLabel, initSeedUI, bindRegenerate, updateCrosshair, initSaveUI, initMenuUI, initSaveIO } from './ui.js';
 import { initInput } from './input.js';
 import { state } from './state.js';
 import { randomSeed, parseSeed } from './util.js';
-import { saveWorld, loadWorld, clearSave } from './storage.js';
+import { saveWorld, loadWorld, clearSave, importSaveText, exportSaveText } from './storage.js';
 
 // 按当前种子重新生成世界并重建网格、重置玩家
 function regenerateWorld(seed) {
@@ -54,11 +54,28 @@ function newGame() {
   clearSave();
   regenerateWorld(randomSeed());
 }
+
+// 导入存档：校验写回后重建网格、对齐快捷栏，再落盘一份本地存档
+function handleImportSave(text) {
+  const res = importSaveText(text);
+  if (res.ok) {
+    buildAllChunks();
+    state.target = null;
+    const idx = HOTBAR.indexOf(state.selected);
+    selectBlock(idx >= 0 ? idx : 0);
+    syncSeedLabel();
+    saveWorld();
+  }
+  return res;
+}
 initSaveUI(newGame);
 initMenuUI();
+initSaveIO(handleImportSave);
 
 // 自动保存与离开前兜底保存
 let saveAcc = 0;
+// 区块装载/卸载检查计时
+let chunkAcc = 0;
 
 const clock = new THREE.Clock();
 let fpsAcc = 0, fpsFrames = 0;
@@ -87,6 +104,13 @@ function animate() {
     state.dirty = false;
   }
 
+  // 视距区块装载/卸载：按间隔检查一次，避免每帧遍历注册表
+  chunkAcc += dt;
+  if (chunkAcc >= VIEW.SYNC_INTERVAL) {
+    syncChunks(player.pos.x, player.pos.z);
+    chunkAcc = 0;
+  }
+
   renderer.render(scene, camera);
 
   saveAcc += dt;
@@ -100,6 +124,8 @@ function animate() {
     let heap = '';
     if (performance.memory) heap = ' · 堆 ' + (performance.memory.usedJSHeapSize / 1048576).toFixed(1) + ' MB';
     setStats(`${st.blocks} 方块 · ${st.meshes} 网格 · ${st.calls} 调用 · ${(st.triangles / 1000).toFixed(1)}k 三角 · ${st.geometries} 几何${heap}`);
+    renderDebug(st);
+    setSaveTip(state.saveFull ? '本地存储空间不足，进度可能未保存' : '');
     fpsAcc = 0;
     fpsFrames = 0;
   }
@@ -111,3 +137,6 @@ addEventListener('beforeunload', saveWorld);
 // 失焦时清空按键，避免按键卡住
 addEventListener('blur', () => resetKeys());
 animate();
+
+// 调试 / 自动化回归探针句柄：不影响正常游玩，仅供脚本读取内部状态
+window.__mc = { state, player, getRenderStats, syncChunks, loadedChunkCount, importSaveText, exportSaveText };

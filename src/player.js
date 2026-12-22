@@ -233,7 +233,7 @@ export function updatePlayer(dt) {
 
   if (player.fly) {
     const vy = (state.keys['Space'] ? 1 : 0) - (shift ? 1 : 0);
-    player.vel.y = vy * 8;
+    player.vel.y = vy * PLAYER.FLY_RISE;
   } else if (state.inWater) {
     // 入水：弱重力缓慢下沉，空格向上划水
     player.vel.y -= PLAYER.SWIM_GRAVITY * dt;
@@ -272,12 +272,12 @@ export function updatePlayer(dt) {
   if (groundTop > -Infinity && feetNow - groundTop <= 0.02) player.onGround = true;
 
   // 世界边界钳制，防止走到网格外
-  player.pos.x = Math.max(0.3, Math.min(SX - 0.3, player.pos.x));
-  player.pos.z = Math.max(0.3, Math.min(SZ - 0.3, player.pos.z));
+  player.pos.x = Math.max(PLAYER.EDGE_MARGIN, Math.min(SX - PLAYER.EDGE_MARGIN, player.pos.x));
+  player.pos.z = Math.max(PLAYER.EDGE_MARGIN, Math.min(SZ - PLAYER.EDGE_MARGIN, player.pos.z));
   player.pos.y = Math.min(SY + 2, player.pos.y);
 
   // 掉出世界兜底
-  if (player.pos.y < -8) {
+  if (player.pos.y < PLAYER.FALL_RESET) {
     resetPlayer();
   }
 

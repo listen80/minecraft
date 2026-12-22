@@ -3,7 +3,7 @@
  * ============================================================ */
 
 import { SX, SY, SZ, AIR, WATER, SEA_LEVEL, COAL, IRON, SNOW } from './config.js';
-import { world, surface, setBlock, getBlock, columnIndex } from './world.js';
+import { world, surface, biomeMap, setBlock, getBlock, columnIndex } from './world.js';
 import { seeded } from './util.js';
 import { state } from './state.js';
 
@@ -32,6 +32,7 @@ function heightAt(x, z) {
 
 export function generateWorld() {
   world.fill(AIR);
+  biomeMap.fill(0);
 
   for (let x = 0; x < SX; x++) {
     for (let z = 0; z < SZ; z++) {
@@ -68,6 +69,8 @@ export function generateWorld() {
         for (let y = h + 1; y <= SEA_LEVEL; y++) setBlock(x, y, z, WATER);
       }
       surface[columnIndex(x, z)] = h;
+      // 群系缓存：1 草地 / 2 沙漠 / 3 雪地 / 4 水域
+      biomeMap[columnIndex(x, z)] = h <= SEA_LEVEL ? 4 : biome > 0.62 ? 2 : biome < 0.38 ? 3 : 1;
     }
   }
 
