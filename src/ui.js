@@ -9,6 +9,7 @@ import { player } from './player.js';
 import { parseSeed, randomSeed } from './util.js';
 import { playSelect } from './audio.js';
 import { hasSave } from './storage.js';
+import { lockPointer } from './render.js';
 
 const hotbarEl = document.getElementById('hotbar');
 const nameEl = document.getElementById('selectedName');
@@ -128,6 +129,30 @@ export function initSaveUI(onNewGame) {
   const newBtn = document.getElementById('newGame');
   if (play && hasSave()) play.textContent = '继续世界';
   if (newBtn) newBtn.addEventListener('click', onNewGame);
+}
+
+// 游戏内菜单：按钮唤出/收起遮罩；打开时退出指针锁定，收起时重新锁定
+export function initMenuUI() {
+  const overlay = document.getElementById('overlay');
+  const menuBtn = document.getElementById('menuBtn');
+  const resumeBtn = document.getElementById('resumeBtn');
+
+  function openMenu() {
+    if (document.exitPointerLock) document.exitPointerLock();
+    state.locked = false;
+    if (overlay) overlay.hidden = false;
+    if (resumeBtn) resumeBtn.hidden = !state.started;
+    syncSeedLabel();
+  }
+
+  function closeMenu() {
+    if (overlay) overlay.hidden = true;
+    if (resumeBtn) resumeBtn.hidden = true;
+    lockPointer();
+  }
+
+  if (menuBtn) menuBtn.addEventListener('click', openMenu);
+  if (resumeBtn) resumeBtn.addEventListener('click', closeMenu);
 }
 
 export function initSeedUI() {

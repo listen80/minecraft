@@ -11,7 +11,7 @@ import { updatePlayer, updateTarget, resetPlayer, updateMining, resetKeys } from
 import { initAvatar, updateAvatar } from './avatar.js';
 import { updateParticles } from './particles.js';
 import { updateHeld } from './held.js';
-import { selectBlock, renderCoords, setFps, setStats, initSeedUI, bindRegenerate, updateCrosshair, initSaveUI } from './ui.js';
+import { selectBlock, renderCoords, setFps, setStats, initSeedUI, bindRegenerate, updateCrosshair, initSaveUI, initMenuUI } from './ui.js';
 import { initInput } from './input.js';
 import { state } from './state.js';
 import { randomSeed, parseSeed } from './util.js';
@@ -55,6 +55,7 @@ function newGame() {
   regenerateWorld(randomSeed());
 }
 initSaveUI(newGame);
+initMenuUI();
 
 // 自动保存与离开前兜底保存
 let saveAcc = 0;

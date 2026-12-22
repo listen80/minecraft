@@ -13,6 +13,7 @@ import { toggleMute } from './audio.js';
 export function initInput() {
   const canvas = renderer.domElement;
   const overlay = document.getElementById('overlay');
+  const resumeBtn = document.getElementById('resumeBtn');
 
   canvas.addEventListener('mousedown', e => {
     if (!state.locked) return;
@@ -39,7 +40,12 @@ export function initInput() {
 
   document.addEventListener('pointerlockchange', () => {
     state.locked = document.pointerLockElement === canvas;
-    if (!state.locked) { resetKeys(); state.mining = false; }
+    if (state.locked) {
+      state.started = true;
+      if (resumeBtn) resumeBtn.hidden = true;
+    } else {
+      resetKeys(); state.mining = false;
+    }
     applyLockUI();
   });
 

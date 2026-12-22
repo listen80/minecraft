@@ -79,6 +79,19 @@
     backdrop-filter: blur(8px);
   }
   #back:hover { border-color: #fff; }
+  #menuBtn {
+    position: fixed; right: 14px; top: 48px; z-index: 7;
+    padding: 8px 12px; border-radius: 9px; border: 1px solid rgba(255,255,255,.18);
+    color: #eaf2ff; font-size: 13px; cursor: pointer;
+    background: rgba(12, 18, 24, .55); backdrop-filter: blur(8px);
+  }
+  #menuBtn:hover { border-color: #fff; }
+  #resumeBtn {
+    width: 100%; padding: 11px; margin-top: 10px; border: 0; border-radius: 11px;
+    cursor: pointer; background: rgba(74, 222, 128, .18); color: #4ade80;
+    border: 1px solid rgba(74, 222, 128, .35); font: 700 13px/1 inherit;
+  }
+  #resumeBtn:hover { background: rgba(74, 222, 128, .28); }
 
   /* 开始遮罩 */
   #overlay {
@@ -127,6 +140,7 @@
 <div id="hud"><span id="coords">x 0 · y 0 · z 0</span><span id="seed">种子 -</span><span id="fps">-- FPS</span><span id="stats"></span></div>
 <div id="hotbar"></div>
 <div id="selectedName"></div>
+<button id="menuBtn" type="button">☰ 菜单</button>
 <a id="back" href="https://listen80.github.io/">← 返回主页</a>
 
 <div id="overlay">
@@ -153,6 +167,7 @@
       <button id="seedRoll" type="button">🎲</button>
     </div>
     <button id="play" type="button">点击开始探索</button>
+    <button id="resumeBtn" type="button" hidden>返回游戏</button>
     <button id="newGame" type="button" style="margin-top:10px;background:rgba(148,163,184,.16);color:#cbd5e1;border:1px solid rgba(148,163,184,.3);padding:11px;border:0;border-radius:11px;cursor:pointer;font:700 13px/1 inherit;">新建世界（清除存档）</button>
     <p id="lockWarn" hidden class="lock-warn">当前浏览器不支持鼠标锁定，鼠标视角将无法使用，建议改用 Chrome / Edge 游玩</p>
     <p class="tip">建议使用电脑键盘与鼠标游玩 · 进度自动保存在本地</p>
